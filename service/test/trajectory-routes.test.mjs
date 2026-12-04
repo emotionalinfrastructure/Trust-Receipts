@@ -47,7 +47,7 @@ class MemoryD1 {
           return row && row.organization_id === values[0] ? row : null;
         }
         if (sql.includes("FROM trajectory_lifecycle_heads")) {
-          return db.lifecycleHeads.get(values[0]+"|"+values[1]) ?? null;
+          const head = db.lifecycleHeads.get(values[0]+"|"+values[1]); return head ? { ...head } : null;
         }
         if (sql.includes("FROM trajectory_permits")) {
           return [...db.permits.values()].find(x => x.organization_id === values[0] && x.token_hash === values[1]) ?? null;
@@ -336,7 +336,7 @@ test("permit is revoked when delegation is revoked before claim", async () => {
     execution_permit:permitBody.execution_permit,request_digest:permitBody.request_digest
   }),env);
   assert.equal(claim.status,409);
-  assert.equal((await readJson(claim)).error.code,"PERMIT_REVALIDATION_FAILED");
+  assert.equal((await readJson(claim)).error.code,"PERMIT_LIFECYCLE_CHANGED");
   assert.equal([...db.permits.values()][0].state,"REVOKED");
   assert.equal(db.permitEvents.at(-1).event_type,"REVOKED");
 });
