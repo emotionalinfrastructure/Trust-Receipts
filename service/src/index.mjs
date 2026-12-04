@@ -244,6 +244,12 @@ async function handleBootstrap(request, env) {
   if (!token || !env.BOOTSTRAP_ADMIN_TOKEN || !(await constantTimeTextEqual(token, env.BOOTSTRAP_ADMIN_TOKEN))) {
     throw new HttpError(401, "BOOTSTRAP_AUTHENTICATION_FAILED", "The bootstrap credential is invalid.");
   }
+  const bootstrapState = await env.DB.prepare(
+    "SELECT singleton_id, used_at FROM bootstrap_state WHERE singleton_id = 1"
+  ).first();
+  if (bootstrapState) {
+    throw new HttpError(409, "BOOTSTRAP_ALREADY_USED", "The bootstrap credential has already been consumed. Use a scoped API key for further administration.");
+  }
   const body = await readJson(request);
   const organizationId = body.organization_id ?? env.ISSUER_ORGANIZATION_ID;
   const label = body.label ?? "initial operational key";
@@ -274,26 +280,47 @@ async function handleBootstrap(request, env) {
   const keyHash = await sha256Text(apiKey);
   const publicJwk = await currentPublicJwk(env);
   const createdAt = nowIso();
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO api_keys
-       (key_hash, key_prefix, organization_id, label, scopes_json, status, subject_id, subject_type, created_at)
-       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
-    ).bind(keyHash, apiKey.slice(0, 16), organizationId, label, JSON.stringify(scopes), subjectId, subjectType, createdAt),
-    env.DB.prepare(
-      `INSERT INTO issuer_keys
-       (key_id, algorithm, public_jwk_json, status, created_at)
-       VALUES (?, 'Ed25519', ?, 'active', ?)
-       ON CONFLICT(key_id) DO UPDATE SET public_jwk_json = excluded.public_jwk_json, status = 'active'`,
-    ).bind(env.ISSUER_KEY_ID, JSON.stringify(publicJwk), createdAt),
-  ]);
-  await insertAudit(env, "bootstrap.api_key_created", "bootstrap", organizationId, {
-    label,
-    scopes,
-    subject_id: subjectId,
-    subject_type: subjectType,
-    key_prefix: apiKey.slice(0, 16),
-  });
+  const bootstrapAudit = {
+    event_id:randomId("audit"),
+    event_type:"bootstrap.api_key_created",
+    actor:"bootstrap",
+    subject:organizationId,
+    details_json:JSON.stringify({
+      label,
+      scopes,
+      subject_id:subjectId,
+      subject_type:subjectType,
+      key_prefix:apiKey.slice(0, 16)
+    }),
+    created_at:createdAt
+  };
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO api_keys
+         (key_hash, key_prefix, organization_id, label, scopes_json, status, subject_id, subject_type, created_at)
+         VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+      ).bind(keyHash, apiKey.slice(0, 16), organizationId, label, JSON.stringify(scopes), subjectId, subjectType, createdAt),
+      env.DB.prepare(
+        `INSERT INTO issuer_keys
+         (key_id, algorithm, public_jwk_json, status, created_at)
+         VALUES (?, 'Ed25519', ?, 'active', ?)
+         ON CONFLICT(key_id) DO UPDATE SET public_jwk_json = excluded.public_jwk_json, status = 'active'`,
+      ).bind(env.ISSUER_KEY_ID, JSON.stringify(publicJwk), createdAt),
+      env.DB.prepare(
+        "INSERT INTO bootstrap_state (singleton_id, used_at, organization_id, api_key_prefix) VALUES (1, ?, ?, ?)"
+      ).bind(createdAt,organizationId,apiKey.slice(0,16)),
+      env.DB.prepare(
+        "INSERT INTO audit_events (event_id, event_type, actor, subject, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+      ).bind(bootstrapAudit.event_id,bootstrapAudit.event_type,bootstrapAudit.actor,bootstrapAudit.subject,bootstrapAudit.details_json,bootstrapAudit.created_at)
+    ]);
+  } catch (error) {
+    const message = String(error?.message ?? "");
+    if (message.includes("bootstrap_state.singleton_id")) {
+      throw new HttpError(409, "BOOTSTRAP_ALREADY_USED", "The bootstrap credential has already been consumed. Use a scoped API key for further administration.");
+    }
+    throw error;
+  }
   return jsonResponse(request, env, {
     api_key: apiKey,
     warning: "This plaintext API key is returned once. Store it in an approved secret manager.",
