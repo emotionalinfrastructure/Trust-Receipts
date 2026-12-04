@@ -3,8 +3,8 @@
 **Version:** 0.1 candidate  
 **Audience:** enterprise AI platform, security, risk, and governance teams  
 **Status:** working engineering candidate; not a production service or certified control  
-**Evidence commit:** `78b79ade54fd0f9ca4deba04b41bacaf983b753c`  
-**Verified workflow:** [Operational service 47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391) · [Candidate implementation 47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373)
+**Evidence commit:** `0db1dd6be765c1f8324684ecab23feec85c1fcf3`  
+**Verified workflow:** [Operational service 47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) · [Candidate implementation 47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373)
 
 ## Executive summary
 
@@ -44,21 +44,21 @@ The authenticated local-D1 demonstration executes this sequence:
 
 ## Reproducible CI evidence
 
-Operational-service workflow [47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391) completed successfully on the evidence commit. It passed:
+Operational-service workflow [47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) completed successfully on the evidence commit. It passed:
 
 - **63 Node service tests; 0 failures.**
 - Candidate configuration and OpenAPI validation.
-- All D1 migrations through `0007` applied to a clean local D1 database.
+- All D1 migrations through `0008` applied to a clean local D1 database.
 - Authenticated Worker integration against local D1.
 - Concurrent one-use permit claim with exactly one winner.
 - Duplicate action-digest permit rejection.
 - One-time bootstrap consumption and concurrent bootstrap replay rejection.
-- Scoped API key creation, inventory, and revocation against local D1.
+- Scoped API key creation, inventory, and revocation against local D1, including backup-admin retention and final-admin revocation protection.
 - Three deterministic evaluator scenarios: **3 passed, 0 failed**.
 - Machine-readable CI evidence artifact upload.
 - Wrangler Worker dry-run bundling.
 
-The Python reference workflow [47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373) passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12.
+The Python reference workflow [47432916301](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432916301) passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12.
 
 ### Evaluator demonstration outputs
 
@@ -78,7 +78,7 @@ The artifact is retained by GitHub Actions for 90 days. The D1 report explicitly
 
 ## What is implemented
 
-- One-time bootstrap credential consumption, followed by scoped organization API-key creation, inventory, and revocation.
+- One-time bootstrap credential consumption, followed by scoped organization API-key creation, inventory, and revocation; the final active admin credential is protected from revocation.
 - Authenticated organization-scoped DPR intake and retrieval.
 - Separate authority-validation credential and append-only attestation.
 - Administrator-bound lifecycle event ingestion.
