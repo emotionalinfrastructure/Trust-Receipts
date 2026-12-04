@@ -15,6 +15,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_permit_single_claim
 CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_permit_single_issue
   ON trajectory_permit_events (permit_id)
   WHERE event_type = 'ISSUED';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_permit_single_revoke
+  ON trajectory_permit_events (permit_id)
+  WHERE event_type = 'REVOKED';
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_permit_single_expire
+  ON trajectory_permit_events (permit_id)
+  WHERE event_type = 'EXPIRED';
 
 -- Human/principal confirmation is an independent append-only attestation.
 -- The confirming credential must be bound to the DPR principal identity.
