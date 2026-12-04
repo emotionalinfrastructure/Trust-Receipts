@@ -131,7 +131,7 @@ A D1 placeholder UUID may remain in source control only because the production w
 
 **Current decision: NO-GO for Trajectory Governance production release.**
 
-The branch is suitable for controlled technical review and a synthetic technical sales walkthrough after current CI completes. Authenticated persistence, integrated authorization, principal confirmation, and one-use pre-provider permit enforcement are implemented in the candidate. Provider mediation, complete adversarial execution, independent evaluation, and production deployment evidence remain outstanding.
+The branch is suitable for controlled technical review and a synthetic technical sales walkthrough on the verified commit identified below; later documentation and deployment-workflow commits are being revalidated separately. Authenticated persistence, integrated authorization, principal confirmation, and one-use pre-provider permit enforcement are implemented in the candidate. Provider mediation, complete adversarial execution, independent evaluation, and production deployment evidence remain outstanding.
 
 The release decision must change only when test and deployment evidence is completed and retained against an immutable commit.
 
@@ -153,26 +153,29 @@ The runtime sequence is: pending DPR submission; independent authority attestati
 
 ### Latest operational-service verification
 
-Operational-service workflow [47428967390](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428967390) completed successfully on commit `0cca0e202d7d8a7d83c520bc9944507b8ed0f8d7`. The workflow passed:
+Operational-service workflow [47430562818](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430562818) completed successfully on commit `75c0e603909ce68b9af0e76cdcb519a0541d3ffe`. The workflow passed:
 
 - Candidate configuration validation.
 - OpenAPI contract validation.
-- All 51 Node service tests.
+- All **54 Node service tests**.
 - Application of all committed D1 migrations to a clean local database.
-- The three-scenario synthetic sales demonstration.
+- Authenticated Worker route integration against local D1.
+- Two concurrent claims for the same permit, with exactly one successful claim and one conflict.
+- The synthetic Trajectory Governance sales demonstration.
+- Upload of both local-D1 integration and sales-demo evidence artifacts.
 - Wrangler Worker dry-run bundling.
 
-This establishes that the candidate service tests, clean-local migration, demo runner, and Worker bundle succeeded on that commit. It does not establish production D1 migration or deployment.
+The evidence artifact is available at [trajectory-governance-evidence](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430562818/artifacts/15893401966). This establishes a successful local end-to-end integration on the named commit. It does not establish production D1 migration or deployment.
 
-The Python 3.12 candidate workflow completed successfully on the same commit. The Python 3.10 matrix job was cancelled during workflow churn; a separate rerun was queued. The latest branch-head workflows after documentation changes must be checked independently before declaring the branch head green.
+Subsequent documentation and deployment-workflow commits triggered new validation runs. Verify the current branch-head run separately before describing that newer head as green.
 
 ### Production deployment evidence
 
-No production D1 migration, Worker deployment, runtime issuer-secret verification, or public smoke test has been evidenced. The manual deployment workflow requires the Cloudflare account/token secrets and production environment variables documented in `service/README.md`. It resolves the real D1 database by exact configured name and fails closed if it cannot. No production workflow has been triggered as part of this engineering increment.
+No production D1 migration, Worker deployment, runtime issuer-secret verification, or public smoke test has been evidenced. The manual deployment workflow requires Cloudflare account/token credentials, issuer private/public key material, bootstrap credential, production URL, and explicit smoke-test origin. It resolves the real D1 database by exact configured name and fails closed if it cannot. The workflow configures Worker runtime secrets, applies migrations, deploys, and runs the public smoke test. No production workflow has been triggered as part of this engineering increment. See `docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`.
 
 ## 8. Remaining release blockers
 
-1. **Lifecycle concurrency verification:** lifecycle-head compare-and-swap and immutable permit version bindings are implemented. Complete the real local-D1 concurrent claim test and retain its CI evidence; test concurrent lifecycle updates and claims against the actual Cloudflare D1 runtime before production consequential use.
+1. **Lifecycle concurrency verification:** lifecycle-head compare-and-swap and immutable permit version bindings are implemented. The local-D1 concurrent claim integration passed on commit `75c0e603909ce68b9af0e76cdcb519a0541d3ffe`; test concurrent lifecycle updates and claims against the actual remote Cloudflare D1 runtime before production consequential use.
 2. **Provider mediation:** implement an adapter that accepts only the exact action digest claimed by the permit, records provider request/acknowledgement evidence, handles timeout as OUTCOME_UNKNOWN, and reconciles outcomes. The current service does none of these.
 3. **Policy governance:** policy ID/version are caller-declared. A centrally administered, immutable, versioned policy registry and policy evaluation provenance are not implemented.
 4. **Context constraints:** any DPR with context constraints is rejected because no trusted context-evidence registry exists.
@@ -184,17 +187,17 @@ No production D1 migration, Worker deployment, runtime issuer-secret verificatio
 
 **Current decision: NO-GO for consequential production use and customer launch claims of provider-enforced governance.** A limited technical sales walkthrough may describe the authenticated candidate API and pre-provider permit workflow only after CI passes, with synthetic data clearly identified.
 
-The branch is an integrated engineering candidate. The latest CI run must be checked for final completion before publishing a pass claim; earlier runs verified the service test suite and clean-local D1 migration, while the first end-to-end local-D1 attempt exposed a fixture SQL-NULL defect that has been corrected. CI is not a live production launch. A technical sales walkthrough may demonstrate synthetic evaluator scenarios and the authenticated candidate API workflow, provided it states that all demo data are synthetic, production is not deployed, and permit claim does not execute or verify a provider action.
+The branch is an integrated engineering candidate. Operational-service CI, including authenticated local-D1 integration and concurrent permit claim, passed on commit `75c0e603909ce68b9af0e76cdcb519a0541d3ffe`. The first end-to-end local-D1 attempt exposed a fixture SQL-NULL defect; the harness was corrected and the subsequent run passed. CI is not a live production launch. A technical sales walkthrough may demonstrate synthetic evaluator scenarios and the authenticated candidate API workflow, provided it states that all demo data are synthetic, production is not deployed, and permit claim does not execute or verify a provider action.
 
 The release decision changes only when each gate is supported by retained evidence against an immutable commit and the actual production environment.
 
 
 ## 10. Verified local-D1 release evidence
 
-GitHub Actions workflow [47430457268](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430457268) completed successfully on commit `754947f530d3fba8817d8a43d70816be2338f8d0`. The job passed:
+GitHub Actions workflow [47430562818](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430562818) completed successfully on commit `75c0e603909ce68b9af0e76cdcb519a0541d3ffe`. The job passed:
 - candidate configuration validation;
 - OpenAPI route validation;
-- the full Node service test suite;
+- all 54 Node service tests;
 - clean-local application of all D1 migrations;
 - authenticated Worker route integration against local D1;
 - two concurrent claims for the same permit, with exactly one success and one conflict;
