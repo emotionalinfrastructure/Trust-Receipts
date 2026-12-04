@@ -1607,10 +1607,53 @@
       "result_kind": "evidence",
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
       "traceability_note": "Tests append-only history preservation rather than only correction schema shape."
+    },
+    {
+      "case_id": "SCP-061",
+      "domain": "scope_integrity",
+      "scenario": "DPR omits required context_constraints declaration",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-011",
+        "EII-TG-REQ-012"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "invalid_input_fixture",
+        "schema_validation_result"
+      ],
+      "expected_result": "SCHEMA_VALIDATION_REJECTED",
+      "result_kind": "structural",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Added after the DPR schema was updated to require explicit context_constraints, including an empty array where no additional constraints apply."
+    },
+    {
+      "case_id": "SCP-062",
+      "domain": "scope_integrity",
+      "scenario": "Execution context violates a declared context constraint",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-051"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "context_fixture",
+        "decision_record",
+        "nonexecution_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Tests semantic evaluation of a referenced context constraint; requires a defined context-constraint vocabulary and evaluator, not JSON Schema alone."
     }
   ],
   "requirements_register": "EII-TG-REQ-001",
   "traceability_status": "provisional_mappings_review_required",
-  "case_count": 60,
+  "case_count": 62,
   "catalog_note": "Scenario count is not an automated test count. All cases remain NOT_EXECUTED until reproducible test implementations and retained results exist. Execution outcome assertions use the execution-outcome schema status vocabulary; verification_status is asserted separately."
 }
