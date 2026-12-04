@@ -360,6 +360,6 @@ export async function evaluateTrajectoryAuthorization({
     decision: decisionRecord,
     request_digest: requestDigest,
     permit_id: decisionRecord.permit?.permit_id ?? null,
-    execution_permitted: decisionRecord.decision === "ALLOW" && decisionRecord.permit !== null,
+    permit_issuance_eligible: decisionRecord.decision === "ALLOW" && decisionRecord.permit !== null,
   };
 }
