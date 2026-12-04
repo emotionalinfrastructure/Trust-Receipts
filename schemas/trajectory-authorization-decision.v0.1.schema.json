@@ -15,8 +15,7 @@
     "delegation_record_id",
     "action_binding",
     "policy",
-    "reason_codes",
-    "single_use"
+    "reason_codes"
   ],
   "properties": {
     "record_type": {
@@ -189,9 +188,73 @@
           "const": true
         }
       }
-    },
-    "single_use": {
-      "const": true
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "const": "ALLOW"
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "required": [
+          "permit",
+          "revalidation"
+        ],
+        "properties": {
+          "permit": {
+            "type": "object"
+          },
+          "revalidation": {
+            "type": "object",
+            "required": [
+              "required",
+              "performed",
+              "revocation_state"
+            ],
+            "properties": {
+              "required": {
+                "const": true
+              },
+              "performed": {
+                "const": true
+              },
+              "revocation_state": {
+                "const": "clear"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "DENY",
+              "REQUIRE_CONFIRMATION",
+              "INDETERMINATE"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "permit": {
+            "type": "null"
+          }
+        }
+      }
+    }
+  ]
 }
