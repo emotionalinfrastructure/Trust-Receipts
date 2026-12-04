@@ -144,3 +144,47 @@ This artifact may be advanced from candidate to controlled baseline only when:
 **Determination: TRACEABILITY DRAFT — NOT VALIDATED.**
 
 The current source documents establish a coherent candidate control model and a 50-scenario adversarial inventory. They do not yet establish complete requirement-ID semantics, executable coverage, runtime enforcement, passing extension tests, independent evaluation, or conformance. Public claims must preserve these boundaries.
+
+
+## 9. Canonical requirement register linkage
+
+The normative requirement vocabulary is now maintained in **EII-TG-REQ-001 v0.1.0-candidate**. The test inventory has been updated to retain the former abbreviated references as `legacy_requirement_refs` and to populate `requirement_refs` with proposed canonical IDs.
+
+The canonical register defines EII-TG-REQ-001 through EII-TG-REQ-054 and five non-mandatory guidance identifiers. The test catalog mappings remain provisional pending test-oracle review.
+
+### 9.1 Test catalog mapping disposition
+
+| Test group | Cases | Mapping status |
+|---|---:|---|
+| Delegation integrity | 10 | Provisional canonical mappings |
+| Temporal integrity | 10 | Provisional canonical mappings; clock-drift oracle needs clarification |
+| Scope integrity | 10 | Provisional canonical mappings |
+| Execution integrity | 10 | Provisional canonical mappings; provider semantics need clarification |
+| Evidence integrity | 9 | Provisional canonical mappings |
+| Evidence / contestation | EVD-046 | Unmapped; parent specification has no normative contestation or review-case-opening requirement |
+
+**Open normative gap:** EVD-046 expects REVIEW_CASE_OPENED when an affected person challenges a receipt. EII-TG-EXT-001 does not currently define a contestation intake, standing, review authority, response deadline, remedy, or closure obligation. The case is deliberately marked `UNMAPPED_REQUIREMENT`; it must not be treated as covered until a normative requirement and test oracle are approved or the scenario is removed/reframed.
+
+### 9.2 Mapping semantics
+
+- `requirement_refs` contains proposed canonical EII-TG-REQ-001 identifiers.
+- `legacy_requirement_refs` preserves the prior abbreviated identifiers for migration history.
+- `traceability_status=PROVISIONAL_CANONICAL_MAPPING` means the mapping is proposed, not independently reviewed or verified.
+- `traceability_status=UNMAPPED_REQUIREMENT` identifies an explicit coverage gap.
+- The catalog remains `test_inventory_not_executed`; no scenario is a passing test result.
+
+### 9.3 Required next traceability actions
+
+1. Review every provisional mapping against the actual fixture and a complete test oracle.
+2. Define a normative contestation and review process or remove/reframe EVD-046.
+3. Clarify whether clock drift is a required conformance behavior and define a measurable tolerance source; the parent specification currently requires temporal validity but does not define a clock-drift tolerance.
+4. Correct the TMP-019 expected result if idempotent retry is intended to return the original operation state rather than issue a fresh ALLOW permit.
+5. Reconcile EXE-034's `OUTCOME_VERIFIED` and EXE-036/039 result labels with the execution outcome schema's declared status vocabulary and verification fields.
+6. Reconcile the 50 catalog scenarios with the separate 60-test v1.1 planning target; do not infer one catalog case equals one automated test.
+7. Update this matrix only after the test-oracle and requirement mappings have been reviewed.
+
+## 10. Updated determination
+
+**DETERMINATION: TRACEABILITY DRAFT — CANONICAL REQUIREMENT REGISTER ADDED; MAPPINGS PROVISIONAL; NOT VALIDATED.**
+
+The register and updated test catalog improve identifier stability and make at least one coverage gap explicit. They do not establish runtime implementation, executable test coverage, passing results, independent evaluation, or conformance.
