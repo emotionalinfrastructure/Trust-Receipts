@@ -65,7 +65,7 @@ The workflow is manually dispatched and is not triggered by ordinary branch push
 
 ## 5. Initial administrative key provisioning
 
-After the Worker is deployed and the issuer configuration is present, call `POST /v1/admin/bootstrap` over HTTPS using the `BOOTSTRAP_ADMIN_TOKEN` as the bearer credential. Use an explicit organization ID, label, and minimum required scopes. The endpoint returns the generated API key exactly once; store it immediately in an approved secret manager. The bootstrap endpoint also writes the active issuer public key into D1.
+After the Worker is deployed and the issuer configuration is present, call `POST /v1/admin/bootstrap` over HTTPS using the `BOOTSTRAP_ADMIN_TOKEN` as the bearer credential. Use an explicit organization ID, label, and minimum required scopes. The endpoint returns the generated API key exactly once; store it immediately in an approved secret manager. Migration `0007_single_use_bootstrap.sql` records bootstrap consumption in an immutable singleton row in the same D1 batch as API-key creation and audit evidence. Repeated or concurrent bootstrap calls return `409 BOOTSTRAP_ALREADY_USED`. The endpoint also writes the active issuer public key into D1.
 
 Do not issue a broad `admin:*` key for ordinary sales demonstrations or routine evaluation. Create separately scoped keys for DPR submission, authority validation, lifecycle administration, delegate authorization/permit claim, and principal confirmation. Authorization and claim keys must be bound to the delegate subject; confirmation keys must be bound to the principal subject.
 
