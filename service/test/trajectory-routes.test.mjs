@@ -383,8 +383,8 @@ test("lifecycle transitions use a compare-and-swap head and reject stale concurr
   });
   db.holdLifecycleHeadReads(2);
   const results = await Promise.all([
-    appendDelegationLifecycleEvent(req(tokens.admin,event("cas-suspend","SUSPENDED")),env,record.record_id),
-    appendDelegationLifecycleEvent(req(tokens.admin,event("cas-revoke","REVOKED")),env,record.record_id)
+    invoke(appendDelegationLifecycleEvent,req(tokens.admin,event("cas-suspend","SUSPENDED")),env,record.record_id),
+    invoke(appendDelegationLifecycleEvent,req(tokens.admin,event("cas-revoke","REVOKED")),env,record.record_id)
   ]);
   assert.equal(results.filter(x=>x.status===201).length,1);
   assert.equal(results.filter(x=>x.status===409).length,1);
