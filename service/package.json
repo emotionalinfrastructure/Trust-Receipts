@@ -15,6 +15,7 @@
     "db:migrate:local": "npx --yes wrangler@4.112.0 d1 migrations apply ai-trust-receipts --local --config wrangler.toml",
     "db:migrate:remote": "npx --yes wrangler@4.112.0 d1 migrations apply ai-trust-receipts --remote --config wrangler.toml",
     "keys:generate": "node tools/generate-issuer-keypair.mjs",
-    "demo:trajectory": "node tools/run-trajectory-sales-demo.mjs"
+    "demo:trajectory": "node tools/run-trajectory-sales-demo.mjs",
+    "test:d1:trajectory": "node tools/run-trajectory-d1-integration.mjs"
   }
 }
