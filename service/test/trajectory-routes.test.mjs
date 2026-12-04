@@ -211,7 +211,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
     execution_permit:body.execution_permit,request_digest:body.request_digest
   }),env);
   const claimBody = await readJson(claimed);
-  assert.equal(claimed.status,201);
+  assert.equal(claimed.status,201,JSON.stringify(claimBody));
   assert.equal(claimBody.claim_status,"CLAIMED");
   assert.equal(claimBody.provider_execution,"NOT_PERFORMED");
   assert.equal([...db.permits.values()][0].state,"CLAIMED");
