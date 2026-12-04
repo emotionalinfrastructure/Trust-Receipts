@@ -10,7 +10,7 @@
 
 This branch contains a candidate specification, JSON Schema contracts, requirements traceability, a semantic authorization evaluator, a candidate D1 migration, evaluator tests, and a synthetic sales demonstration. It is not yet an integrated, deployable Trajectory Governance runtime.
 
-The evaluator is not connected to the Worker request path. Authenticated DPR ingestion, independent authority validation, lifecycle-event ingestion, decision persistence, opaque permit issuance, atomic permit claim, and provider-boundary revalidation are not implemented. The migration has not been applied to the production D1 database. No external provider is invoked or mediated by this extension.
+The evaluator is now connected to authenticated Worker routes for DPR submission/retrieval, separate authority attestation, administrator-only lifecycle-event ingestion, and persisted authorization decisions. The routes use organization-scoped API keys and D1 persistence. The extension still does not issue an executable permit, atomically claim a one-use permit, revalidate at a provider boundary, or invoke/mediate an external provider. The migration has passed clean-local CI application but has not been applied to the production D1 database.
 
 The existing AI Trust Receipt service is a separate operational service. A successful deployment of that service is not evidence that Trajectory Governance is enforced.
 
@@ -22,14 +22,14 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Normative requirements | 54 proposed requirement IDs and five guidance entries | Draft; normative review required |
 | Schema contracts | Four Draft 2020-12 schemas; selected contract tests | Candidate; semantic coverage incomplete |
 | Requirements traceability | RTM maps requirements, schemas, tests, and gaps | Incomplete; 62 adversarial scenarios remain NOT_EXECUTED |
-| Semantic evaluator | Deterministic evaluator module | Candidate; not integrated into API |
-| Authority validation | Evaluator receives authority status separately; runtime validator rejects self-asserted validated status | Partial; no authenticated validation route or persistence lookup |
-| Lifecycle interpretation | Evaluator reads supplied event history | Candidate; event authenticity and full transition enforcement incomplete |
-| D1 schema | Candidate migration adds DPR, validation-event, lifecycle, decision, and permit tables | Not applied to production; local migration CI added and awaiting result |
+| Semantic evaluator | Evaluator called by authenticated authorization route; D1-backed DPR, ancestry, authority status, and lifecycle history loaded before evaluation | Integrated candidate; no execution authority issued |
+| Authority validation | Separate scoped API route, distinct submitter/validator key check, append-only D1 event, unique one-attestation-per-DPR index | Implemented as organizational attestation; evidence truth is not independently proven |
+| Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, transition checks, future/backdated/correction rejection | Partial; principal identity binding and atomic concurrent-transition control remain incomplete |
+| D1 schema | DPR, authority-validation, lifecycle, decision, and permit tables; unique authority attestation index | Clean-local migration passed CI; production migration not applied |
 | Opaque permits | Migration stores token hash and constrains state transitions | Not implemented in application code; no issuance or atomic claim endpoint |
 | Provider boundary | No provider adapter in this extension | Not implemented |
 | Sales demonstration | Synthetic allow, external-recipient denial, and revoked-delegation cases | Evaluator demonstration only; no live API, database, or provider call |
-| Node service tests | 31/31 passed on commit 7122132; subsequent authority-boundary edits need latest green run | Latest branch verification pending |
+| Node service tests | Route, evaluator, validator, and demo regression suites run in service CI | Latest run must be checked against the current branch head |
 | Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
 | Production deployment | No verified deployment of this extension | Not deployed |
 | Independent evaluation | No independent pilot, security review, inter-rater study, or conformance report | Not performed |
@@ -42,11 +42,11 @@ A DPR is a submitted claim about authority, not proof that authority exists. The
 
 The evaluator now receives authority-validation state as a separate input. In a real service, that state must be loaded from an authenticated append-only authority-validation event and verified evidence. The runtime validator accepts only pending or invalid on submitted records and rejects a self-asserted validated value.
 
-This is not yet a complete security boundary: no API route or persistence query enforces the source of that separate status. Until implemented, the evaluator must remain an internal candidate component and must not be exposed as an authorization API.
+The Worker authorization route now loads this status from the append-only D1 validation-event table. Intake requires pending status, and the validation route requires a different API-key prefix from the DPR submitter. A unique index enforces one initial attestation per DPR. This is an authenticated organizational attestation, not automated proof that the referenced policy, contract, instruction, or signer evidence is genuine. Corrections and re-attestation are not supported by this candidate workflow.
 
 ### 3.2 Lifecycle events require deterministic state-machine enforcement
 
-Before integration, define and test allowed transitions; whether revocation is terminal; ordering for equal effective timestamps; correction semantics; future-dated, backdated, duplicate, and contradictory events; authority and evidence requirements by event type; and clock source, precision, and tolerated skew.
+The current route enforces a restricted administrator-only event profile, allowed transitions, a 30-second future timestamp tolerance, and rejection of future-effective, backdated, duplicate, and correction events. Principal-to-API-key identity binding is not implemented. Transition validation currently reads event history before inserting; it is not yet protected by a compare-and-swap lifecycle-head record or equivalent transaction-safe concurrency control. Concurrent state-changing requests therefore remain a release blocker. Equal effective timestamps and clock-source governance require additional normative definition.
 
 Invalid or unverifiable lifecycle history must fail closed as DENY or INDETERMINATE under a documented rule. It must never silently become active.
 
@@ -180,3 +180,16 @@ The new route tests exercise a full synthetic sequence: create DPR, validate aut
 ### Verification
 
 A previous workflow run on commit `9a80e88bdb4adc68a43e1129ec9912d1cbb51eef` completed configuration validation, OpenAPI validation, Node tests, clean-local D1 migrations, and the synthetic demo successfully; Worker dry-run bundling was still in progress at the last check. Subsequent changes added delegate-identity binding and expiry transition checks, so a fresh green run on the latest branch head remains required before treating the increment as fully verified.
+
+
+## 8. Runtime API integration status
+
+The Worker now dispatches the Trajectory Governance routes documented in the OpenAPI contract:
+
+- `POST /v1/trajectory/delegations` — create pending DPR in the authenticated organization.
+- `GET /v1/trajectory/delegations/{record_id}` — retrieve DPR and persisted governance evidence.
+- `POST /v1/trajectory/delegations/{record_id}/authority-validation` — append one independent organizational attestation.
+- `POST /v1/trajectory/delegations/{record_id}/lifecycle-events` — append administrator-authenticated lifecycle event.
+- `POST /v1/trajectory/authorize` — load persisted evidence, evaluate, and persist an immutable decision.
+
+The authorization endpoint deliberately returns `execution_authority: NOT_ISSUED`. This is an important safety boundary: an ALLOW result is a decision snapshot, not an execution credential. The extension is not yet an end-to-end action execution control.
