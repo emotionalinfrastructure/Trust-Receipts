@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDelegation, validateDelegationAuthority, appendDelegationLifecycleEvent, authorizeTrajectoryAction, confirmTrajectoryDecision } from "../src/trajectory-routes.mjs";
+import { createDelegation, validateDelegationAuthority, appendDelegationLifecycleEvent, authorizeTrajectoryAction, confirmTrajectoryDecision, claimTrajectoryPermit } from "../src/trajectory-routes.mjs";
 import worker from "../src/index.mjs";
 import { sha256Text } from "../src/crypto.mjs";
 import { digestCanonicalValue } from "../src/canonical.mjs";
@@ -16,8 +16,15 @@ class MemoryD1 {
     this.lifecycle = [];
     this.decisions = [];
     this.confirmations = [];
+    this.permits = new Map();
+    this.permitEvents = [];
     this.apiKeys = new Map();
     this.seed = keys;
+  }
+  async batch(statements) {
+    const results = [];
+    for (const statement of statements) results.push(await statement.run());
+    return results;
   }
   prepare(sql) {
     const db = this;
@@ -29,6 +36,9 @@ class MemoryD1 {
         if (sql.includes("FROM trajectory_dprs")) {
           const row = db.dprs.get(values[1]);
           return row && row.organization_id === values[0] ? row : null;
+        }
+        if (sql.includes("FROM trajectory_permits")) {
+          return [...db.permits.values()].find(x => x.organization_id === values[0] && x.token_hash === values[1]) ?? null;
         }
         if (sql.includes("FROM trajectory_authorization_decisions")) {
           return db.decisions.find(x => x.organization_id === values[0] && x.decision_id === values[1]) ?? null;
@@ -73,6 +83,36 @@ class MemoryD1 {
         } else if (sql.includes("INSERT INTO trajectory_human_confirmation_events")) {
           const [event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json] = values;
           db.confirmations.push({event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json});
+        } else if (sql.includes("INSERT INTO trajectory_permits")) {
+          const [permit_id,organization_id,decision_id,token_hash,request_digest,issued_at,expires_at] = values;
+          db.permits.set(permit_id,{permit_id,organization_id,decision_id,token_hash,request_digest,state:"ISSUED",issued_at,expires_at,claimed_at:null});
+        } else if (sql.includes("UPDATE trajectory_permits")) {
+          const permit_id = values[sql.includes("SET state = 'CLAIMED'") ? 1 : 0];
+          const row = db.permits.get(permit_id);
+          if (row && row.state === "ISSUED") {
+            if (sql.includes("SET state = 'CLAIMED'")) {
+              const claimedAt = values[0];
+              if (Date.parse(row.expires_at) > Date.parse(claimedAt) && row.token_hash === values[3] && row.request_digest === values[4]) {
+                row.state = "CLAIMED"; row.claimed_at = claimedAt; return {meta:{changes:1}};
+              }
+              return {meta:{changes:0}};
+            }
+            row.state = sql.includes("SET state = 'EXPIRED'") ? "EXPIRED" : "REVOKED";
+            return {meta:{changes:1}};
+          }
+          return {meta:{changes:0}};
+        } else if (sql.includes("INSERT INTO trajectory_permit_events")) {
+          if (sql.includes("SELECT ?, permit_id")) {
+            const [event_id,actor_id,occurred_at,reason_json,permit_id,organization_id,token_hash,claimed_at] = values;
+            const row = db.permits.get(permit_id);
+            if (row && row.organization_id === organization_id && row.token_hash === token_hash && row.state === "CLAIMED" && row.claimed_at === claimed_at) {
+              db.permitEvents.push({event_id,permit_id,event_type:"CLAIMED",actor_id,occurred_at,event_json:reason_json});
+              return {meta:{changes:1}};
+            }
+            return {meta:{changes:0}};
+          }
+          const [event_id,permit_id,actor_id,occurred_at,reason_json] = values;
+          db.permitEvents.push({event_id,permit_id,event_type:"ISSUED",actor_id,occurred_at,event_json:reason_json});
         }
         return { meta: { changes: 1 } };
       }
@@ -81,19 +121,20 @@ class MemoryD1 {
   }
 }
 async function setup() {
-  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate", evaluatorUnbound:"key-evaluate-unbound", principal:"key-principal" };
+  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate", evaluatorUnbound:"key-evaluate-unbound", principal:"key-principal", claimer:"key-claimer" };
   const scopes = {
     submitter:["trajectory:dprs:write","trajectory:dprs:read","trajectory:authority:validate"],
     validator:["trajectory:authority:validate"],
     admin:["trajectory:lifecycle:write","trajectory:lifecycle:admin"],
     evaluator:["trajectory:authorize"],
     evaluatorUnbound:["trajectory:authorize"],
-    principal:["trajectory:confirm"]
+    principal:["trajectory:confirm"],
+    claimer:["trajectory:permits:claim"]
   };
   const db = new MemoryD1();
   for (const [name,token] of Object.entries(tokens)) {
     const hash = await sha256Text(token);
-    db.apiKeys.set(hash,{key_hash:hash,key_prefix:"prefix-"+name,organization_id:"org-test",scopes_json:JSON.stringify(scopes[name]),status:"active",subject_id:name==="evaluator"?"agent-demo-policy-assistant":name==="principal"?"org-demo-policy-team":null,subject_type:name==="evaluator"?"delegate":name==="principal"?"organization":null});
+    db.apiKeys.set(hash,{key_hash:hash,key_prefix:"prefix-"+name,organization_id:"org-test",scopes_json:JSON.stringify(scopes[name]),status:"active",subject_id:["evaluator","claimer"].includes(name)?"agent-demo-policy-assistant":name==="principal"?"org-demo-policy-team":null,subject_type:["evaluator","claimer"].includes(name)?"delegate":name==="principal"?"organization":null});
   }
   const env = { DB:db, ALLOWED_ORIGINS:"https://demo.example" };
   const req = (token,body,origin="https://demo.example") => new Request("https://api.example/v1/trajectory", {method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",origin},body:JSON.stringify(body)});
@@ -159,9 +200,27 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   const body = await readJson(second);
   assert.equal(second.status,201);
   assert.equal(body.decision.decision,"ALLOW");
-  assert.equal(body.execution_authority,"NOT_ISSUED");
+  assert.equal(body.execution_authority,"ISSUED_UNCLAIMED");
+  assert.equal(typeof body.execution_permit,"string");
+  assert.equal(db.permits.size,1);
   assert.equal(db.decisions.length,2);
   assert.equal(db.decisions[1].decision,"ALLOW");
+
+  const claimed = await claimTrajectoryPermit(req(tokens.claimer,{
+    execution_permit:body.execution_permit,request_digest:body.request_digest
+  }),env);
+  const claimBody = await readJson(claimed);
+  assert.equal(claimed.status,201);
+  assert.equal(claimBody.claim_status,"CLAIMED");
+  assert.equal(claimBody.provider_execution,"NOT_PERFORMED");
+  assert.equal([...db.permits.values()][0].state,"CLAIMED");
+  assert.equal(db.permitEvents.length,2);
+
+  const replay = await invoke(claimTrajectoryPermit,req(tokens.claimer,{
+    execution_permit:body.execution_permit,request_digest:body.request_digest
+  }),env);
+  assert.equal(replay.status,409);
+  assert.equal((await readJson(replay)).error.code,"PERMIT_ALREADY_CONSUMED");
   assert.ok(db.decisions[1].confirmation_event_id);
 
   const replay = await invoke(authorizeTrajectoryAction,req(tokens.evaluator,{
