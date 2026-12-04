@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { createDelegation, validateDelegationAuthority, appendDelegationLifecycleEvent, authorizeTrajectoryAction, confirmTrajectoryDecision, claimTrajectoryPermit } from "../src/trajectory-routes.mjs";
 import worker from "../src/index.mjs";
 import { sha256Text } from "../src/crypto.mjs";
-import { digestCanonicalValue } from "../src/canonical.mjs";
 import { readFile } from "node:fs/promises";
 
 const demo = JSON.parse(await readFile(new URL("../examples/trajectory-sales-demo.json", import.meta.url), "utf8"));
