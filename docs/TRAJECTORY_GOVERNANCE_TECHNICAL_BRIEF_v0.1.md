@@ -46,12 +46,14 @@ The authenticated local-D1 demonstration executes this sequence:
 
 Operational-service workflow [47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391) completed successfully on the evidence commit. It passed:
 
-- **58 Node service tests; 0 failures.**
+- **63 Node service tests; 0 failures.**
 - Candidate configuration and OpenAPI validation.
 - All D1 migrations through `0007` applied to a clean local D1 database.
 - Authenticated Worker integration against local D1.
 - Concurrent one-use permit claim with exactly one winner.
 - Duplicate action-digest permit rejection.
+- One-time bootstrap consumption and concurrent bootstrap replay rejection.
+- Scoped API key creation, inventory, and revocation against local D1.
 - Three deterministic evaluator scenarios: **3 passed, 0 failed**.
 - Machine-readable CI evidence artifact upload.
 - Wrangler Worker dry-run bundling.
@@ -76,6 +78,7 @@ The artifact is retained by GitHub Actions for 90 days. The D1 report explicitly
 
 ## What is implemented
 
+- One-time bootstrap credential consumption, followed by scoped organization API-key creation, inventory, and revocation.
 - Authenticated organization-scoped DPR intake and retrieval.
 - Separate authority-validation credential and append-only attestation.
 - Administrator-bound lifecycle event ingestion.
@@ -97,7 +100,7 @@ This is not yet a production consequential execution gateway.
 - **No cryptographic authority-source verification:** independent authority validation is an authenticated organizational attestation with an evidence reference and written basis.
 - **Context constraints:** constrained DPRs fail closed because a trusted context-evidence registry is not implemented.
 - **Lifecycle gaps:** lifecycle event actors are administrator-only; principal-signed lifecycle events and correction/supersession workflows are not implemented.
-- **Adversarial inventory:** all 62 catalogued adversarial scenarios remain `NOT_EXECUTED`. The 58 Node tests and three sales scenarios do not substitute for full catalog execution.
+- **Adversarial inventory:** all 62 catalogued adversarial scenarios remain `NOT_EXECUTED`. The 63 Node tests and three sales scenarios do not substitute for full catalog execution.
 - **Independent assurance:** no external security review, pilot, inter-rater evaluation, certification, or conformance assessment has occurred.
 
 ## Technical demonstration runbook
