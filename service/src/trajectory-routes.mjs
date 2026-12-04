@@ -431,7 +431,7 @@ export async function claimTrajectoryPermit(request, env) {
       env.DB.prepare("UPDATE trajectory_permits SET state = 'REVOKED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
       env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'REVOKED', ?, ?, 'PRE_CLAIM_REVALIDATION_FAILED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'REVOKED'").bind(eventId,actor.key_prefix,now,JSON.stringify(event),permit.permit_id,actor.organization_id)
     ]);
-    fail(409, "PERMIT_REVALIDATION_FAILED", "Current delegation, authority, lifecycle, confirmation, or action state no longer supports this permit.", evaluated.decision.reason_codes);
+    fail(409, "PERMIT_REVALIDATION_FAILED", "Current state no longer supports this permit: " + evaluated.decision.reason_codes.join(", "), { decision: evaluated.decision });
   }
   const revalidationSnapshot = {decision:evaluated.decision,evaluation_snapshot:snapshot,source_decision_id:permit.decision_id,permit_id:permit.permit_id};
   const claimedAt = isoNow();
