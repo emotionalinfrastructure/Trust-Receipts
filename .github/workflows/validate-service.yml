@@ -44,10 +44,22 @@ jobs:
         run: npm run db:migrate:local
 
       - name: Exercise authenticated routes and concurrent permit claim against local D1
-        run: npm run test:d1:trajectory
+        run: |
+          mkdir -p artifacts
+          npm run test:d1:trajectory > artifacts/trajectory-d1-integration-report.json
 
       - name: Execute Trajectory Governance sales demonstration
-        run: npm run demo:trajectory
+        run: npm run demo:trajectory > artifacts/trajectory-sales-demo-report.json
+
+      - name: Upload reproducible sales and D1 integration evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: trajectory-governance-evidence-${{ github.sha }}
+          path: |
+            service/artifacts/trajectory-d1-integration-report.json
+            service/artifacts/trajectory-sales-demo-report.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Bundle Worker without deploying
         run: npx --yes wrangler@4.112.0 deploy --dry-run --outdir dist
