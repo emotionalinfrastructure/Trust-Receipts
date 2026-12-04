@@ -246,3 +246,53 @@ test("does not allow a child to weaken inherited human-confirmation requirements
   assert.equal(result.decision.decision, "DENY");
   assert.ok(result.decision.reason_codes.includes("CHILD_CONFIRMATION_REQUIREMENT_WEAKENED"));
 });
+
+
+test("rejects a confirmation timestamp that is in the future", async () => {
+  const record = dpr({ constraints: { ...dpr().constraints, human_confirmation_required: true } });
+  const pending = await evaluate({ record });
+  const confirmation = {
+    status: "confirmed",
+    action_digest: pending.request_digest,
+    recipient: "internal:records",
+    confirmation_reference: "confirmation-future",
+    confirmed_at: "2026-12-04T12:00:01.000Z",
+  };
+  const result = await evaluate({ record, confirmation });
+  assert.equal(result.decision.decision, "REQUIRE_CONFIRMATION");
+});
+
+test("returns indeterminate when an ancestor's own parent is missing", async () => {
+  const root = dpr({
+    record_id: "dpr-root",
+    delegate: { delegate_id: "agent-root", delegate_type: "ai_agent" },
+    subdelegation: { allowed: true, max_depth: 3 },
+  });
+  const parent = dpr({
+    record_id: "dpr-parent",
+    principal: { principal_id: "agent-root", principal_type: "service_identity" },
+    delegate: { delegate_id: "agent-parent", delegate_type: "ai_agent" },
+    parent_delegation: {
+      parent_record_id: "dpr-root",
+      delegator_id: "agent-root",
+      delegation_depth: 1,
+    },
+    subdelegation: { allowed: true, max_depth: 3 },
+  });
+  const child = dpr({
+    record_id: "dpr-child",
+    principal: { principal_id: "agent-parent", principal_type: "service_identity" },
+    parent_delegation: {
+      parent_record_id: "dpr-parent",
+      delegator_id: "agent-parent",
+      delegation_depth: 2,
+    },
+  });
+  const result = await evaluate({
+    record: child,
+    ancestors: [parent],
+    lifecycleEvents: [...activeEvent("dpr-parent"), ...activeEvent("dpr-child")],
+  });
+  assert.equal(result.decision.decision, "INDETERMINATE");
+  assert.ok(result.decision.reason_codes.includes("PARENT_CHAIN_INCOMPLETE"));
+});
