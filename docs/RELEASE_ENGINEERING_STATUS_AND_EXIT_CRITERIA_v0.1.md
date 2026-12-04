@@ -1,0 +1,135 @@
+# Release Engineering Status and Exit Criteria
+
+**Workstream:** Trajectory Governance extension for AI Trust Receipt
+**Status:** Engineering remediation in progress; not a release candidate
+**Branch:** feature/trajectory-governance-extension-v0.1
+**Pull request:** https://github.com/emotionalinfrastructure/Trust-Receipts/pull/31
+**Status date:** 2026-12-04
+
+## 1. Release statement
+
+This branch contains a candidate specification, JSON Schema contracts, requirements traceability, a semantic authorization evaluator, a candidate D1 migration, evaluator tests, and a synthetic sales demonstration. It is not yet an integrated, deployable Trajectory Governance runtime.
+
+The evaluator is not connected to the Worker request path. Authenticated DPR ingestion, independent authority validation, lifecycle-event ingestion, decision persistence, opaque permit issuance, atomic permit claim, and provider-boundary revalidation are not implemented. The migration has not been applied to the production D1 database. No external provider is invoked or mediated by this extension.
+
+The existing AI Trust Receipt service is a separate operational service. A successful deployment of that service is not evidence that Trajectory Governance is enforced.
+
+## 2. Evidence-based work status
+
+| Work item | Current evidence | Release status |
+|---|---|---|
+| Extension specification | Candidate v0.1 document committed | Draft; review required |
+| Normative requirements | 54 proposed requirement IDs and five guidance entries | Draft; normative review required |
+| Schema contracts | Four Draft 2020-12 schemas; selected contract tests | Candidate; semantic coverage incomplete |
+| Requirements traceability | RTM maps requirements, schemas, tests, and gaps | Incomplete; 62 adversarial scenarios remain NOT_EXECUTED |
+| Semantic evaluator | Deterministic evaluator module | Candidate; not integrated into API |
+| Authority validation | Evaluator receives authority status separately; runtime validator rejects self-asserted validated status | Partial; no authenticated validation route or persistence lookup |
+| Lifecycle interpretation | Evaluator reads supplied event history | Candidate; event authenticity and full transition enforcement incomplete |
+| D1 schema | Candidate migration adds DPR, validation-event, lifecycle, decision, and permit tables | Not applied to production; local migration CI added and awaiting result |
+| Opaque permits | Migration stores token hash and constrains state transitions | Not implemented in application code; no issuance or atomic claim endpoint |
+| Provider boundary | No provider adapter in this extension | Not implemented |
+| Sales demonstration | Synthetic allow, external-recipient denial, and revoked-delegation cases | Evaluator demonstration only; no live API, database, or provider call |
+| Node service tests | 31/31 passed on commit 7122132; subsequent authority-boundary edits need latest green run | Latest branch verification pending |
+| Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
+| Production deployment | No verified deployment of this extension | Not deployed |
+| Independent evaluation | No independent pilot, security review, inter-rater study, or conformance report | Not performed |
+
+## 3. Engineering corrections required before integration
+
+### 3.1 Authority evidence is independent of the DPR submitter
+
+A DPR is a submitted claim about authority, not proof that authority exists. The submitter-controlled authority_source.validation_status field must never be sufficient to authorize an action.
+
+The evaluator now receives authority-validation state as a separate input. In a real service, that state must be loaded from an authenticated append-only authority-validation event and verified evidence. The runtime validator accepts only pending or invalid on submitted records and rejects a self-asserted validated value.
+
+This is not yet a complete security boundary: no API route or persistence query enforces the source of that separate status. Until implemented, the evaluator must remain an internal candidate component and must not be exposed as an authorization API.
+
+### 3.2 Lifecycle events require deterministic state-machine enforcement
+
+Before integration, define and test allowed transitions; whether revocation is terminal; ordering for equal effective timestamps; correction semantics; future-dated, backdated, duplicate, and contradictory events; authority and evidence requirements by event type; and clock source, precision, and tolerated skew.
+
+Invalid or unverifiable lifecycle history must fail closed as DENY or INDETERMINATE under a documented rule. It must never silently become active.
+
+### 3.3 Permit issuance and provider execution are separate controls
+
+The evaluator's permit_issuance_eligible result is not an executable permit. A release implementation must persist the decision and action digest; generate a cryptographically random opaque token; persist only a one-way token hash with organization, decision, digest, and expiry binding; atomically claim the permit before provider submission; re-read lifecycle and revocation state at the execution boundary; verify the exact action and parameters; prevent concurrent claims and replay; and record provider submission and outcome separately.
+
+A timeout after provider submission is OUTCOME_UNKNOWN until reconciled. The D1 triggers are defense-in-depth and do not replace transactional application logic or prove external-provider control.
+
+## 4. Required release gates
+
+### Gate A — Repository integrity
+
+- All Python and Node tests pass on supported versions.
+- All four JSON Schemas validate against Draft 2020-12.
+- Runtime validators have positive, negative, and boundary tests.
+- All D1 migrations apply to a clean local database in CI.
+- Worker dry-run bundling succeeds.
+- OpenAPI matches implemented routes.
+- Dependency and secret scans pass.
+- No fixture, key, credential, customer record, or production identifier is misrepresented as real.
+
+### Gate B — Runtime integration
+
+- Authenticated DPR create/read routes exist.
+- Independent authority validation uses a distinct authorization scope.
+- Append-only lifecycle-event ingestion and transition checks exist.
+- The evaluator loads DPR ancestry, authority attestations, and lifecycle events from D1.
+- Decisions are persisted immutably with provenance.
+- Opaque permit issuance and atomic one-use claim exist.
+- Pre-provider revalidation is mandatory.
+- Provider outcome and reconciliation are implemented.
+- Organization isolation, idempotency, rate limits, and audit logging are tested.
+
+### Gate C — Adversarial and concurrency verification
+
+- Execute every scenario in fixtures/trajectory-governance-cases.v0.1.json.
+- Change NOT_EXECUTED only when an automated test actually runs and asserts the expected result.
+- Add concurrent-claim, revocation-versus-claim race, duplicate/conflicting event, parent revocation, expiry, stale confirmation, digest mismatch, and provider-timeout tests.
+- Test data isolation between organizations and scope separation among submitter, validator, administrator, and service identities.
+
+### Gate D — Deployment and operational readiness
+
+- Production D1 database exists and is selected by exact account and database identity.
+- Migrations are applied and recorded.
+- Worker is deployed to the intended hostname.
+- Health, key-discovery, CORS, and end-to-end smoke tests pass.
+- Secrets and private signing keys are in approved secret management and never appear in CI logs.
+- Key rotation, backup restoration, retention, incident response, and remedy ownership are tested.
+- Deployment evidence includes commit SHA, workflow run, migration result, Worker version, smoke-test result, and issuer-key fingerprint.
+
+### Gate E — Sales and customer evidence
+
+- Demo data remains labelled synthetic unless customer-authorized real data is used.
+- Demo is reproducible from a clean checkout.
+- Demo outputs distinguish evaluator results from persisted service decisions and actual provider execution.
+- Sales materials state supported boundaries and do not claim certification, compliance, independent validation, or production enforcement without evidence.
+- Customer-specific integrations, security posture, and performance claims require measured evidence.
+
+## 5. Current demonstration contract
+
+The dataset at service/examples/trajectory-sales-demo.json contains synthetic policy-assistant examples. From a clean checkout, run:
+
+~~~bash
+cd service
+npm ci
+npm run demo:trajectory
+~~~
+
+Expected outcomes: in-scope internal draft preparation after action-bound confirmation = ALLOW; external-publication attempt = DENY; action after delegation revocation = DENY.
+
+The output is a semantic-evaluator report. It is not a live API transaction, database write, provider action, or customer deployment.
+
+## 6. No-placeholder configuration policy
+
+Repository examples may contain clearly labelled synthetic fixtures. Deployment configuration must not silently substitute fake operational values.
+
+A D1 placeholder UUID may remain in source control only because the production workflow resolves the real database by exact configured name and fails closed if it cannot find it. Production validation must reject the placeholder. No deployment is successful until database identity, migrations, Worker deployment, and public smoke tests are verified. Secrets and private signing keys must never be committed. Synthetic organization IDs and identities must remain explicitly demo-only.
+
+## 7. Release decision
+
+**Current decision: NO-GO for Trajectory Governance production release.**
+
+The branch is suitable for continued engineering and controlled technical review. The evaluator and synthetic demonstration are development assets, but authenticated persistence, integrated authorization, one-use permit enforcement, provider mediation, complete adversarial execution, and production deployment evidence remain outstanding.
+
+The release decision must change only when test and deployment evidence is completed and retained against an immutable commit.
