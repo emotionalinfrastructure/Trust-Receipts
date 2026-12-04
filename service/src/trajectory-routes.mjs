@@ -22,12 +22,12 @@ async function auth(request, env, scope) {
   const token = /^Bearer\s+(.+)$/iu.exec(request.headers.get("authorization") ?? "")?.[1];
   if (!token) fail(401, "AUTHENTICATION_REQUIRED", "A bearer API key is required.");
   const hash = await sha256Text(token);
-  const row = await env.DB.prepare("SELECT key_hash, organization_id, scopes_json, status, key_prefix FROM api_keys WHERE key_hash = ?").bind(hash).first();
+  const row = await env.DB.prepare("SELECT key_hash, organization_id, scopes_json, status, key_prefix, subject_id, subject_type FROM api_keys WHERE key_hash = ?").bind(hash).first();
   if (!row || row.status !== "active") fail(401, "INVALID_API_KEY", "The API key is invalid or inactive.");
   const scopes = parseScopes(row.scopes_json);
   if (!scopes.includes(scope) && !scopes.includes("admin:*")) fail(403, "INSUFFICIENT_SCOPE", "The API key lacks " + scope + ".");
   await env.DB.prepare("UPDATE api_keys SET last_used_at = ? WHERE key_hash = ?").bind(isoNow(), hash).run();
-  return { organization_id: row.organization_id, key_prefix: row.key_prefix, scopes };
+  return { organization_id: row.organization_id, key_prefix: row.key_prefix, subject_id: row.subject_id ?? null, subject_type: row.subject_type ?? null, scopes };
 }
 async function json(request) {
   const maxBytes = 256 * 1024;
@@ -187,6 +187,7 @@ export async function authorizeTrajectoryAction(request, env) {
   if (typeof recordId !== "string" || !recordId) fail(422, "DPR_ID_REQUIRED", "delegation_record_id is required.");
   const stored = await getRecord(env, actor.organization_id, recordId);
   if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
+  if (actor.subject_type !== "delegate" || actor.subject_id !== stored.record.delegate.delegate_id) fail(403, "DELEGATE_IDENTITY_NOT_BOUND", "The API credential is not bound to the delegate identified by this DPR.");
   const chain = await getChain(env, actor.organization_id, stored.record);
   const records = [stored.record, ...chain.ancestors];
   const events = await getEventsForChain(env, actor.organization_id, records);
