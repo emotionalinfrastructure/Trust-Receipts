@@ -44,9 +44,9 @@ class MemoryD1 {
       },
       async run() {
         if (sql.includes("INSERT INTO trajectory_dprs")) {
-          const [record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,authority_validation_status,issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at] = values;
+          const [record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at] = values;
           if (db.dprs.has(record_id)) throw new Error("UNIQUE constraint failed: trajectory_dprs.record_id");
-          db.dprs.set(record_id,{record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,authority_validation_status,issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at});
+          db.dprs.set(record_id,{record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,authority_validation_status:"pending",issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at});
         } else if (sql.includes("INSERT INTO trajectory_authority_validation_events")) {
           const [event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json] = values;
           db.authority.push({event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json});
