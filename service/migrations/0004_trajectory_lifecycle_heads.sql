@@ -17,7 +17,6 @@ CREATE TRIGGER IF NOT EXISTS trg_trajectory_lifecycle_head_transition
 BEFORE UPDATE ON trajectory_lifecycle_heads
 WHEN
   NEW.version != OLD.version + 1
-  OR NEW.last_effective_at < OLD.last_effective_at
   OR NEW.last_event_id IS NULL
   OR NOT (
     (OLD.state = 'pending' AND NEW.state = 'active')
