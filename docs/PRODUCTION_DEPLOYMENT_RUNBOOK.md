@@ -69,7 +69,7 @@ After the Worker is deployed and the issuer configuration is present, call `POST
 
 Do not issue a broad `admin:*` key for ordinary sales demonstrations or routine evaluation. Create separately scoped keys for DPR submission, authority validation, lifecycle administration, delegate authorization/permit claim, and principal confirmation. Authorization and claim keys must be bound to the delegate subject; confirmation keys must be bound to the principal subject.
 
-Use the bootstrap-created key only for key administration. It should have `admin:keys:write`, `admin:keys:read`, and `admin:keys:revoke` (plus any separately required receipt scopes). Then create operational credentials through `POST /v1/admin/api-keys`. The service stores only the SHA-256 key hash and returns the plaintext once.
+Use the bootstrap-created key only for key administration. It should have `admin:keys:write`, `admin:keys:read`, and `admin:keys:revoke` (plus any separately required receipt scopes). Then create operational credentials through `POST /v1/admin/api-keys`. The service stores only the SHA-256 key hash and returns the plaintext once. Create and securely store a second administrative key with the same scopes in a separate approved vault and under separate custody before retiring the bootstrap credential. The API prevents revocation of the final active `admin:keys:write` credential with `409 LAST_ADMIN_KEY`; this reduces accidental lockout but is not a break-glass recovery mechanism.
 
 | Credential | Scopes | Subject binding |
 |---|---|---|
