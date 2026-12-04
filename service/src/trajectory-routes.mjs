@@ -244,6 +244,8 @@ export async function authorizeTrajectoryAction(request, env) {
   }
 
   const decisionId = randomId("tg_decision");
+  const permitId = randomId("tg_permit");
+  const evaluatedAt = isoNow();
   const evaluated = await evaluateTrajectoryAuthorization({
     record:stored.record,
     ancestors:chain.ancestors,
@@ -253,8 +255,9 @@ export async function authorizeTrajectoryAction(request, env) {
     contextConstraintResults:{},
     confirmation,
     policy,
-    now:isoNow(),
-    decisionId
+    now:evaluatedAt,
+    decisionId,
+    permitId
   });
   const decision = evaluated.decision;
   const snapshot = {
@@ -267,11 +270,39 @@ export async function authorizeTrajectoryAction(request, env) {
       confirmation_decision_id:body.confirmation_decision_id ?? null
     }
   };
+  const token = decision.decision === "ALLOW" && evaluated.permit_issuance_eligible
+    ? randomToken("tg_exec")
+    : null;
+  const tokenHash = token ? await sha256Text(token) : null;
   const createdAt = isoNow();
-  try {
-    await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at, confirmation_event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
+  const statements = [
+    env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at, confirmation_event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
       decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(snapshot),createdAt,confirmationEventId
-    ).run();
+    )
+  ];
+  let permitEvent = null;
+  if (token && decision.permit) {
+    permitEvent = {
+      event_id:randomId("tg_permit_event"),
+      permit_id:decision.permit.permit_id,
+      event_type:"ISSUED",
+      actor_id:actor.key_prefix,
+      occurred_at:createdAt,
+      reason_code:"AUTHORIZATION_ALLOW",
+      event_json:null
+    };
+    permitEvent.event_json = JSON.stringify(permitEvent);
+    statements.push(
+      env.DB.prepare("INSERT INTO trajectory_permits (permit_id, organization_id, decision_id, token_hash, request_digest, state, issued_at, expires_at) VALUES (?, ?, ?, ?, ?, 'ISSUED', ?, ?)").bind(
+        decision.permit.permit_id,actor.organization_id,decisionId,tokenHash,evaluated.request_digest,createdAt,decision.permit.expires_at
+      ),
+      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) VALUES (?, ?, 'ISSUED', ?, ?, 'AUTHORIZATION_ALLOW', ?)").bind(
+        permitEvent.event_id,decision.permit.permit_id,actor.key_prefix,createdAt,permitEvent.event_json
+      )
+    );
+  }
+  try {
+    await env.DB.batch(statements);
   } catch (error) {
     if (confirmationEventId && String(error?.message ?? "").includes("UNIQUE constraint failed")) {
       fail(409, "CONFIRMATION_ALREADY_CONSUMED", "This principal confirmation has already been used for an authorization decision.");
@@ -282,10 +313,13 @@ export async function authorizeTrajectoryAction(request, env) {
     decision,
     request_digest:evaluated.request_digest,
     permit_issuance_eligible:evaluated.permit_issuance_eligible,
-    execution_authority:"NOT_ISSUED",
+    execution_authority:token ? "ISSUED" : "NOT_ISSUED",
+    execution_permit:token,
+    permit_id:decision.permit?.permit_id ?? null,
     confirmation_required:decision.decision === "REQUIRE_CONFIRMATION",
     confirmation_endpoint:decision.decision === "REQUIRE_CONFIRMATION" ? "/v1/trajectory/decisions/"+decisionId+"/confirm" : null,
-    execution_boundary:"This decision is an evaluation record only. No execution token is issued and no external action may be performed on its basis."
+    claim_endpoint:token ? "/v1/trajectory/permits/claim" : null,
+    execution_boundary:"A short-lived one-use opaque permit is issued only for ALLOW. The claim endpoint revalidates current state and atomically consumes it before provider submission. This service does not call an external provider."
   },201);
 }
 
