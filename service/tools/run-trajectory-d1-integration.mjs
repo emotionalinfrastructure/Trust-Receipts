@@ -22,7 +22,7 @@ const keys = [
 const quote = (value) => value === null || value === undefined ? "NULL" : "'" + String(value).replaceAll("'","''") + "'";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 function runWrangler(args) {
-  const result = spawnSync("./node_modules/.bin/wrangler",[...args,"--config","wrangler.toml"],{encoding:"utf8",timeout:120000});
+  const result = spawnSync("npx",["--yes","wrangler@4.112.0",...args,"--config","wrangler.toml"],{encoding:"utf8",timeout:120000});
   if (result.status !== 0) throw new Error("Wrangler command failed: " + result.stderr + result.stdout);
   return result.stdout;
 }
@@ -41,7 +41,7 @@ const insertSql = "INSERT OR REPLACE INTO api_keys (key_hash,key_prefix,organiza
 runWrangler(["d1","execute","ai-trust-receipts","--local","--command",insertSql]);
 
 const output = [];
-const child = spawn("./node_modules/.bin/wrangler",["dev","--local","--ip","127.0.0.1","--port","8787","--config","wrangler.toml"],{stdio:["ignore","pipe","pipe"]});
+const child = spawn("npx",["--yes","wrangler@4.112.0","dev","--local","--ip","127.0.0.1","--port","8787","--config","wrangler.toml"],{stdio:["ignore","pipe","pipe"],detached:process.platform!=="win32"});
 child.stdout.on("data",(chunk)=>output.push(String(chunk)));
 child.stderr.on("data",(chunk)=>output.push(String(chunk)));
 const base = "http://127.0.0.1:8787";
@@ -152,6 +152,9 @@ try {
     claim_boundary:"pre-provider only"
   },null,2));
 } finally {
-  child.kill("SIGTERM");
+  try {
+    if (process.platform !== "win32" && child.pid) process.kill(-child.pid,"SIGTERM");
+    else child.kill("SIGTERM");
+  } catch {}
   await Promise.race([new Promise((resolve)=>child.once("exit",resolve)),sleep(3000)]);
 }
