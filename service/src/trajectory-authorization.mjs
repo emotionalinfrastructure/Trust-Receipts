@@ -286,6 +286,8 @@ export async function evaluateTrajectoryAuthorization({
   try {
     requestDigest = await digestCanonicalValue({
       delegation_record_id: record?.record_id ?? null,
+      policy_id: policy?.policy_id ?? null,
+      policy_version: policy?.policy_version ?? null,
       delegate_id: actionDescriptor.delegate_id ?? null,
       action_id: actionDescriptor.action_id ?? null,
       action_type: actionDescriptor.action_type ?? null,
