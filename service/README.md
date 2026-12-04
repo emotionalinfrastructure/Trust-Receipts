@@ -280,7 +280,7 @@ The API contract is in `openapi.json`. Bootstrap scope values are validated agai
 
 - DPR submitters cannot validate their own authority.
 - Authority validation is an authenticated organizational attestation with an evidence reference and written basis. It does not automatically prove the underlying policy, contract, or statutory authority cryptographically.
-- Lifecycle ingestion currently accepts explicitly scoped administrator events only. Principal-to-API-key identity binding is not implemented, so a client cannot safely assert a principal identity merely by placing it in an event.
+- Lifecycle ingestion currently accepts explicitly scoped administrator events only. Principal lifecycle-event signing is not supported; principal identity binding is implemented for the separate human-confirmation workflow.
 - Backdated, future-effective, duplicate, invalid-transition, and correction events are rejected. A governed correction/supersession workflow is not implemented.
 - Policy ID/version in an authorization request are caller-declared identifiers. A centrally administered policy registry and signed policy versioning are not yet implemented.
 
@@ -290,4 +290,4 @@ The API contract is in `openapi.json`. Bootstrap scope values are validated agai
 - Authorization decisions are persisted per organization. `ALLOW` issues a short-lived opaque permit that is returned once. The permit must be claimed using a separate delegate-bound key; claim revalidates the current delegation chain, authority, lifecycle, confirmation, and action digest before atomically transitioning the permit to CLAIMED. The action descriptor must include `delegate_id`, which must match the persisted DPR delegate and is included in the canonical request digest to prevent actor substitution.
 - No external provider is called or verified. A successful claim is a pre-provider control only; the integrating system must submit only the exact action bound to the claimed digest and separately record the provider outcome. This service does not yet mediate or verify provider execution.
 
-The route tests exercise DPR intake, distinct authority attestation, administrator lifecycle activation, persisted ALLOW/INDETERMINATE decisions, submitter/validator separation, and rejection of principal impersonation. Clean D1 migration and Worker bundling are separately checked by CI.
+The route tests exercise DPR intake, distinct authority attestation, administrator lifecycle activation, principal confirmation, ALLOW/INDETERMINATE decisions, opaque permit issuance, one-use claim, digest mismatch, replay rejection, revocation-before-claim, submitter/validator separation, and rejection of unbound delegate credentials. Clean D1 migration and Worker bundling are separately checked by CI.
