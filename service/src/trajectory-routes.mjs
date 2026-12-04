@@ -35,8 +35,12 @@ async function json(request) {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(422, "INVALID_BODY", "Request body must be a JSON object.");
   return value;
 }
-function response(body, status=200) {
-  return new Response(JSON.stringify(body, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+function response(request, env, body, status=200) {
+  const origin = request.headers.get("origin");
+  const allowed = String(env.ALLOWED_ORIGINS ?? "").split(",").map(value => value.trim()).filter(Boolean);
+  const headers = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", vary: "Origin" };
+  if (origin && (allowed.includes(origin) || allowed.includes("*"))) headers["access-control-allow-origin"] = allowed.includes("*") ? "*" : origin;
+  return new Response(JSON.stringify(body, null, 2), { status, headers });
 }
 async function getRecord(env, org, id) {
   const row = await env.DB.prepare("SELECT record_id, record_json, created_by_key_prefix FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(org,id).first();
@@ -96,7 +100,7 @@ export async function createDelegation(request, env) {
     record.issued_at, record.temporal.effective_at, record.temporal.expires_at,
     digest, JSON.stringify(record), actor.key_prefix, createdAt
   ).run();
-  return response({ record_id: record.record_id, organization_id: actor.organization_id, record_digest: digest, authority_validation: "pending", created_at: createdAt }, 201);
+  return response(request, env, { record_id: record.record_id, organization_id: actor.organization_id, record_digest: digest, authority_validation: "pending", created_at: createdAt }, 201);
 }
 
 export async function validateDelegationAuthority(request, env, recordId) {
@@ -117,7 +121,7 @@ export async function validateDelegationAuthority(request, env, recordId) {
   const eventId = randomId("tg_auth");
   const event = { event_id:eventId, delegation_record_id:recordId, outcome:body.outcome, validator_key_prefix:actor.key_prefix, evidence_reference:body.evidence_reference, validation_basis:body.validation_basis, occurred_at:occurredAt };
   await env.DB.prepare("INSERT INTO trajectory_authority_validation_events (event_id, organization_id, delegation_record_id, outcome, validator_key_prefix, evidence_reference, validation_basis, occurred_at, event_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(eventId,actor.organization_id,recordId,body.outcome,actor.key_prefix,body.evidence_reference,body.validation_basis,occurredAt,JSON.stringify(event)).run();
-  return response({ record_id:recordId, authority_validation:body.outcome, event_id:eventId, occurred_at:occurredAt },201);
+  return response(request, env, { record_id:recordId, authority_validation:body.outcome, event_id:eventId, occurred_at:occurredAt },201);
 }
 
 export async function appendDelegationLifecycleEvent(request, env, recordId) {
@@ -159,7 +163,7 @@ export async function appendDelegationLifecycleEvent(request, env, recordId) {
   await env.DB.prepare("INSERT INTO trajectory_lifecycle_events (event_id, organization_id, delegation_record_id, event_type, occurred_at, effective_at, actor_id, actor_type, authority_reference, reason_code, evidence_references_json, event_digest, event_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
     event.event_id,actor.organization_id,recordId,event.event_type,event.occurred_at,event.effective_at,event.actor.actor_id,event.actor.actor_type,event.authority_reference,event.reason_code,JSON.stringify(event.evidence_references),digest,JSON.stringify(event),createdAt
   ).run();
-  return response({ record_id:recordId, event_id:event.event_id, event_type:event.event_type, event_digest:digest, created_at:createdAt },201);
+  return response(request, env, { record_id:recordId, event_id:event.event_id, event_type:event.event_type, event_digest:digest, created_at:createdAt },201);
 }
 
 export async function authorizeTrajectoryAction(request, env) {
@@ -194,7 +198,7 @@ export async function authorizeTrajectoryAction(request, env) {
   await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
     decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(decision),createdAt
   ).run();
-  return response({
+  return response(request, env, {
     decision,
     request_digest:evaluated.request_digest,
     permit_issuance_eligible:evaluated.permit_issuance_eligible,
@@ -209,5 +213,5 @@ export async function getDelegation(request, env, recordId) {
   if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
   const events = await getLifecycle(env, actor.organization_id, recordId);
   const authority = await getAuthorityStatus(env, actor.organization_id, recordId);
-  return response({ record:stored.record, record_digest:(await digestCanonicalValue(stored.record)), authority_validation:authority ?? "pending", lifecycle_events:events });
+  return response(request, env, { record:stored.record, record_digest:(await digestCanonicalValue(stored.record)), authority_validation:authority ?? "pending", lifecycle_events:events });
 }
