@@ -278,7 +278,7 @@ The evaluator currently implements a subset of the extension's semantic requirem
 - Action-digest and recipient-bound confirmation.
 - Decision precedence and short-lived, single-use permit metadata.
 
-**Evidence status:** Code and tests have been committed to the extension branch. The 13 Node tests are authored but not executed in a confirmed CI run. No runtime route calls this evaluator yet. No DPR or lifecycle event persistence has been added. No opaque execution token, atomic one-use reservation, provider adapter, or authoritative execution-boundary revalidation has been implemented.
+**Evidence status:** Code and tests have been committed to the extension branch. The 13 Node tests are authored but not executed in a confirmed CI run. No runtime route calls this evaluator yet. A candidate D1 migration now defines DPR, lifecycle-event, decision, permit, and permit-event tables with append-only triggers and constrained one-way permit state. It has not been applied or tested against D1. No authenticated persistence routes, opaque execution-token issuance, atomic permit claim in application code, provider adapter, or authoritative execution-boundary revalidation has been implemented.
 
 The evaluator's `permit_issuance_eligible` output is not permission to execute. Its permit identifier is not a bearer credential. The evaluator processes the lifecycle snapshot supplied by its caller and does not establish that the snapshot is complete, authentic, or current at the external provider boundary.
 
@@ -290,10 +290,10 @@ The evaluator's `permit_issuance_eligible` output is not permission to execute. 
 | Parent/child scope narrowing | Partial semantic implementation; test execution pending |
 | Lifecycle state interpretation | Partial semantic implementation over supplied events |
 | Action-bound confirmation | Candidate implementation; test execution pending |
-| D1 append-only DPR/lifecycle storage | Not implemented |
+| D1 append-only DPR/lifecycle/decision schema | Candidate migration committed; not applied or tested against D1 |
 | DPR/event authenticity and trust profile | Not implemented |
 | Decision persistence | Not integrated |
-| Opaque permit issuance and token-hash persistence | Not implemented |
+| Opaque permit issuance and token-hash persistence | Permit table/state constraints defined in migration; token issuance and persistence routes not implemented |
 | Atomic single-use permit reservation | Not implemented |
 | Pre-provider execution adapter | Not implemented |
 | Provider outcome reconciliation | Not integrated with this extension |
@@ -305,3 +305,19 @@ The evaluator's `permit_issuance_eligible` output is not permission to execute. 
 The next code increment must add the D1 append-only provenance and lifecycle store, then connect the evaluator to authenticated service routes. Only after that should the implementation create a separate opaque permit capability and an execution adapter that re-reads lifecycle state and atomically claims the permit before a provider call. The existing post-action finalization endpoint must remain a receipt/outcome step, not be represented as the execution authorization boundary.
 
 **Updated determination:** A semantic evaluator candidate and 13 authored Node regression tests now exist. They have not yet been confirmed in CI and are not wired into the operational request path. Runtime enforcement remains unimplemented; all 62 adversarial catalog scenarios remain NOT_EXECUTED.
+
+
+## 17. D1 persistence schema checkpoint
+
+Candidate migration `service/migrations/0002_trajectory_governance.sql` has been added. It defines:
+- Immutable DPR records with parent-record references.
+- Append-only lifecycle events.
+- Append-only authorization-decision snapshots.
+- Opaque-token-hash permit records with an ISSUED-to-CLAIMED/REVOKED/EXPIRED one-way state transition.
+- Append-only permit transition events.
+
+Database triggers reject UPDATE/DELETE against DPRs, lifecycle events, authorization decisions, and permit events. Permit identity/binding fields are immutable, and the operational permit state cannot be reset to ISSUED after claim.
+
+**Status boundary:** This is a migration artifact, not evidence of applied storage. The migration has not been applied to D1, tested against the target SQLite/D1 runtime, or connected to authenticated service routes. No atomic permit claim or provider mediation is implemented. The 13 Node evaluator tests remain authored but not confirmed executed.
+
+**Updated determination:** Semantic evaluator code, 13 authored Node tests, and a candidate D1 persistence migration now exist in the extension branch. No confirmed test execution, D1 migration application, authenticated persistence path, runtime execution gate, independent evaluation, or extension conformance has been established.
