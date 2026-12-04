@@ -546,7 +546,15 @@ export async function claimTrajectoryPermit(request, env) {
       latestVersions[item.record_id] = Number(versionRow?.version ?? -1);
     }
     const changedDuringClaim = records.some(item => latestVersions[item.record_id] !== issuedLifecycleVersions[item.record_id]);
-    if (changedDuringClaim) fail(409, "PERMIT_LIFECYCLE_CHANGED", "A lifecycle event committed during permit claim. No provider action is authorized.");
+    if (changedDuringClaim) {
+      const staleEventId = randomId("tg_permit_event");
+      const staleEvent = {event_id:staleEventId,permit_id:permit.permit_id,event_type:"REVOKED",actor_id:actor.key_prefix,occurred_at:isoNow(),reason_code:"LIFECYCLE_VERSION_CHANGED_DURING_CLAIM",lifecycle_versions:latestVersions};
+      await env.DB.batch([
+        env.DB.prepare("UPDATE trajectory_permits SET state = 'REVOKED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
+        env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'REVOKED', ?, ?, 'LIFECYCLE_VERSION_CHANGED_DURING_CLAIM', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'REVOKED'").bind(staleEventId,actor.key_prefix,staleEvent.occurred_at,JSON.stringify(staleEvent),permit.permit_id,actor.organization_id)
+      ]);
+      fail(409, "PERMIT_LIFECYCLE_CHANGED", "A lifecycle event committed during permit claim. The permit was revoked; no provider action is authorized.");
+    }
     fail(409, "PERMIT_ALREADY_CONSUMED", "Another request consumed this one-use permit before the claim completed.");
   }
   return response(request,env,{
