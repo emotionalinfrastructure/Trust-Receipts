@@ -29,7 +29,7 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Opaque permits | ALLOW decisions issue a cryptographically random short-lived token; only token hash is stored; claim route revalidates and conditionally transitions ISSUED to CLAIMED | Implemented in candidate Worker; Node route tests and clean-local D1 migration passed CI; not deployed to production |
 | Provider boundary | Claim route revalidates and consumes one-use permits before provider submission; no provider adapter, execution submission, outcome evidence, or reconciliation | Pre-provider claim implemented; provider integration not implemented; production NO-GO |
 | Sales demonstration | Synthetic evaluator runner plus authenticated Worker/local-D1 integration for DPR, authority, lifecycle, principal confirmation, permit issuance, concurrent claim, duplicate action rejection, and read-back | Synthetic test evidence only; no customer data or provider execution |
-| Node service tests | 63 Node tests passed, 0 failed | Passed in operational-service CI workflow 47431604908 |
+| Node service tests | 63 Node tests passed, 0 failed | Passed in operational-service CI workflow 47433082138 |
 | Python contract tests | Candidate workflow 47432070373 passed on Python 3.10 and 3.12; schema/fixture validation, conformance vectors, example receipt, and release verification passed; digest parity ran on Python 3.12 | Verified in current candidate CI |
 | Production deployment | No verified production D1 migration or Worker deployment | Not deployed |
 | Independent evaluation | No independent pilot, security review, inter-rater study, or conformance report | Not performed |
@@ -171,7 +171,7 @@ Subsequent documentation and deployment-workflow commits triggered new validatio
 
 ### Production deployment evidence
 
-No production D1 migration, Worker deployment, runtime issuer-secret verification, or public smoke test has been evidenced. The manual deployment workflow requires Cloudflare account/token credentials, issuer private/public key material, bootstrap credential, production URL, and explicit smoke-test origin. It resolves the real D1 database by exact configured name and fails closed if it cannot. The workflow configures Worker runtime secrets, applies migrations, deploys, and runs the public smoke test. No production workflow has been triggered as part of this engineering increment. See `docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`.
+No production D1 migration, Worker deployment, runtime issuer-secret verification, or public smoke test has been evidenced. The manual deployment workflow requires Cloudflare account/token credentials, issuer private/public key material, production URL, and explicit smoke-test origin. The bootstrap credential is required only for initial provisioning when `configure_bootstrap_secret=true`. It resolves the real D1 database by exact configured name and fails closed if it cannot. The workflow configures issuer runtime secrets, optionally configures the initial bootstrap secret, applies migrations, deploys, and runs the public smoke test. No production workflow has been triggered as part of this engineering increment. See `docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md`.
 
 ## 8. Remaining release blockers
 
