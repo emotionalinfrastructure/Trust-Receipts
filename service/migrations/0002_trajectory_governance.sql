@@ -169,6 +169,35 @@ BEGIN
   SELECT RAISE(ABORT, 'trajectory permit records cannot be deleted');
 END;
 
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_permits_immutable_fields
+BEFORE UPDATE ON trajectory_permits
+WHEN
+  NEW.permit_id IS NOT OLD.permit_id OR
+  NEW.organization_id IS NOT OLD.organization_id OR
+  NEW.decision_id IS NOT OLD.decision_id OR
+  NEW.token_hash IS NOT OLD.token_hash OR
+  NEW.request_digest IS NOT OLD.request_digest OR
+  NEW.issued_at IS NOT OLD.issued_at OR
+  NEW.expires_at IS NOT OLD.expires_at OR
+  (
+    NEW.claimed_at IS NOT OLD.claimed_at AND NOT (
+      OLD.state = 'ISSUED' AND
+      NEW.state = 'CLAIMED' AND
+      OLD.claimed_at IS NULL AND
+      NEW.claimed_at IS NOT NULL
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'trajectory permit identity and binding fields are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_permits_claim_requires_timestamp
+BEFORE UPDATE OF state ON trajectory_permits
+WHEN OLD.state = 'ISSUED' AND NEW.state = 'CLAIMED' AND NEW.claimed_at IS NULL
+BEGIN
+  SELECT RAISE(ABORT, 'claimed trajectory permit requires claimed_at');
+END;
+
 -- Append-only evidence of permit issue/claim/revoke/expiry transitions.
 CREATE TABLE IF NOT EXISTS trajectory_permit_events (
   event_id TEXT PRIMARY KEY,
