@@ -134,6 +134,33 @@ try {
   const read = await api("GET","/v1/trajectory/delegations/"+record.record_id,tokens.submitter);
   assert(read.status===200 && read.body.record?.record_id===record.record_id,"Persisted DPR could not be read back.");
 
+  const noConfirmationRecord = structuredClone(fixture.delegation);
+  noConfirmationRecord.record_id = "dpr-ci-idempotency-" + randomUUID();
+  noConfirmationRecord.authority_source.validation_status = "pending";
+  noConfirmationRecord.constraints.human_confirmation_required = false;
+  const secondCreated = await api("POST","/v1/trajectory/delegations",tokens.submitter,{record:noConfirmationRecord});
+  assert(secondCreated.status===201,"Second DPR intake failed: "+JSON.stringify(secondCreated.body));
+  const secondAttestation = await api("POST","/v1/trajectory/delegations/"+noConfirmationRecord.record_id+"/authority-validation",tokens.validator,{
+    outcome:"validated",evidence_reference:"ci:evidence:authority-review-2",
+    validation_basis:"CI integration test: second synthetic authority attestation."
+  });
+  assert(secondAttestation.status===201,"Second DPR authority validation failed: "+JSON.stringify(secondAttestation.body));
+  const secondActivation = await api("POST","/v1/trajectory/delegations/"+noConfirmationRecord.record_id+"/lifecycle-events",tokens.admin,{
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",
+    event_id:"event-ci-activate-2-"+randomUUID(),event_type:"ACTIVATED",
+    delegation_record_id:noConfirmationRecord.record_id,occurred_at:now,effective_at:now,
+    actor:{actor_id:"ci-admin-001",actor_type:"authorized_administrator"},
+    authority_reference:"ci:authority:admin",reason_code:"CI_DPR_ACTIVATED",
+    evidence_references:["ci:evidence:activation-2"]
+  });
+  assert(secondActivation.status===201,"Second DPR activation failed: "+JSON.stringify(secondActivation.body));
+  const idempotentAction = {...fixture.scenarios[0].action,action_id:"action-ci-idempotency-"+randomUUID(),delegate_id:noConfirmationRecord.delegate.delegate_id};
+  const idempotentPayload = {delegation_record_id:noConfirmationRecord.record_id,action:idempotentAction,policy};
+  const idempotentFirst = await api("POST","/v1/trajectory/authorize",tokens.delegate,idempotentPayload);
+  assert(idempotentFirst.status===201 && idempotentFirst.body.decision?.decision==="ALLOW","Expected non-confirmation ALLOW: "+JSON.stringify(idempotentFirst.body));
+  const idempotentReplay = await api("POST","/v1/trajectory/authorize",tokens.delegate,idempotentPayload);
+  assert(idempotentReplay.status===409 && idempotentReplay.body.error?.code==="ACTION_PERMIT_ALREADY_ISSUED","Duplicate action digest must not issue another permit: "+JSON.stringify(idempotentReplay.body));
+
   console.log(JSON.stringify({
     result:"PASS",
     database:"local D1",
