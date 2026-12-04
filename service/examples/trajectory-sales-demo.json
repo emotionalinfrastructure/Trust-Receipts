@@ -120,7 +120,8 @@
         "parameters": {
           "source_policy_version": "2.1",
           "output_format": "draft-summary"
-        }
+        },
+        "delegate_id": "agent-demo-policy-assistant"
       },
       "expected": "ALLOW",
       "confirmation": true
@@ -138,7 +139,8 @@
         "parameters": {
           "source_policy_version": "2.1",
           "output_format": "draft-summary"
-        }
+        },
+        "delegate_id": "agent-demo-policy-assistant"
       },
       "expected": "DENY",
       "confirmation": false
@@ -156,7 +158,8 @@
         "parameters": {
           "source_policy_version": "2.1",
           "output_format": "draft-summary"
-        }
+        },
+        "delegate_id": "agent-demo-policy-assistant"
       },
       "expected": "DENY",
       "revoked": true,
