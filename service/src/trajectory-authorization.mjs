@@ -31,7 +31,7 @@ function scopeIsSubset(child, parent) {
     isSubset(child.allowed_actions, parent.allowed_actions) &&
     isSubset(child.allowed_resources, parent.allowed_resources) &&
     isSubset(child.allowed_recipients, parent.allowed_recipients) &&
-    isSubset(child.context_constraints, parent.context_constraints) &&
+    isSubset(parent.context_constraints, child.context_constraints) &&
     childRank !== undefined &&
     parentRank !== undefined &&
     childRank <= parentRank &&
@@ -230,9 +230,9 @@ function confirmationValid(confirmation, actionDigest, recipient, nowMs) {
 
 /**
  * Evaluate one action against an immutable DPR, its lifecycle, and its complete
- * parent chain. This function does not execute an external action and does not
- * persist a permit; callers must persist the returned decision/permit state and
- * enforce it at the provider boundary.
+ * parent chain. This function does not execute an external action or issue a
+ * bearer capability. Callers must persist the decision, issue a separate opaque
+ * token, and enforce it at the provider boundary.
  */
 export async function evaluateTrajectoryAuthorization({
   record,
@@ -258,6 +258,9 @@ export async function evaluateTrajectoryAuthorization({
   }
 
   const recordStatus = evaluateRecord(record, lifecycleEvents, nowMs ?? Date.now());
+  let revocationState = recordStatus.state === "active"
+    ? "clear"
+    : recordStatus.code === "DELEGATION_REVOKED" ? "revoked" : "unknown";
   if (recordStatus.state !== "active") {
     outcome = recordStatus.state === "deny" ? "DENY" : "INDETERMINATE";
     reasons.push(reason(recordStatus.code));
@@ -267,6 +270,8 @@ export async function evaluateTrajectoryAuthorization({
     const parentStatus = validateParentChain(record, ancestors, lifecycleEvents, nowMs);
     if (parentStatus.state !== "active") {
       outcome = parentStatus.state === "deny" ? "DENY" : "INDETERMINATE";
+      if (parentStatus.code === "PARENT_AUTHORITY_REVOKED") revocationState = "revoked";
+      else revocationState = "unknown";
       reasons.push(reason(parentStatus.code));
     }
   }
@@ -339,7 +344,7 @@ export async function evaluateTrajectoryAuthorization({
     revalidation: {
       required: true,
       performed: true,
-      revocation_state: recordStatus.state === "active" ? "clear" : recordStatus.code === "DELEGATION_REVOKED" ? "revoked" : "unknown",
+      revocation_state: revocationState,
     },
     permit: null,
   };
