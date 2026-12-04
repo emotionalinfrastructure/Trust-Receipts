@@ -234,3 +234,12 @@ That catalog classification was corrected in commit `ecb759f1c747775c33adb45c88d
 This is partial CI evidence only. It is not a passing suite, full schema validation, runtime integration test, independent evaluation, or conformance result.
 
 **Updated determination:** 54 normative requirements registered; 62 scenarios catalogued; 30 contract tests present in the test module; latest observed run 29/30 passed with one known catalog-classification failure corrected in source; rerun pending.
+
+
+## 14. Follow-up CI result
+
+A second GitHub Actions run (#184) repeated the 30-test contract suite and again reported 29 passing, one failing. The remaining failure was EVD-060, which was categorized as an evidence result even though it is a non-executing lifecycle-correction preservation scenario. Its `result_kind` was corrected to `lifecycle` in commit `d67bdd957cd8103a07fe71133606cab91d256de3`.
+
+Run #185 was cancelled before test execution during subsequent PR updates. A passing run against the latest correction is still outstanding. The two observed failures were catalog-classification defects, not schema meta-validation failures; all four schema meta-schema checks in the observed jobs completed successfully.
+
+**Current CI determination:** 29/30 passed in each of two runs; both identified catalog classification defects corrected in source; latest successful rerun not yet established. No full conformance claim.
