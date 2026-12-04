@@ -133,3 +133,11 @@ A D1 placeholder UUID may remain in source control only because the production w
 The branch is suitable for continued engineering and controlled technical review. The evaluator and synthetic demonstration are development assets, but authenticated persistence, integrated authorization, one-use permit enforcement, provider mediation, complete adversarial execution, and production deployment evidence remain outstanding.
 
 The release decision must change only when test and deployment evidence is completed and retained against an immutable commit.
+
+## Latest verified CI evidence
+
+On commit `007d13d74f39cfc7fac56d0e09b179c309c272d9`, GitHub Actions operational-service workflow run [47425867239](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47425867239) completed successfully. The run passed candidate configuration validation, OpenAPI validation, all 39 Node tests, clean local application of the D1 migrations, the three-scenario synthetic sales demonstration, and Wrangler Worker dry-run bundling.
+
+A subsequent commit `4b3772df36712d6e22aa2dd8124d4b0c3eafd75e` updated service documentation. Its operational-service workflow is running; its result must be checked before calling the latest branch head green.
+
+This CI result proves the migration applies to a clean local D1 database and the Worker bundles. It does not prove the migration was applied to production D1, that the Worker was deployed, or that the extension is enforced by a live API.
