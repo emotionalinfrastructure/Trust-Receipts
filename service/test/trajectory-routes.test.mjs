@@ -24,6 +24,22 @@ class MemoryD1 {
     this.apiKeys = new Map();
     this.seed = keys;
   }
+  async readLifecycleHead(key) {
+    const snapshot = structuredClone(this.lifecycleHeads.get(key) ?? null);
+    const barrier = this.lifecycleHeadReadBarrier;
+    if (barrier) {
+      barrier.arrivals += 1;
+      if (barrier.arrivals === barrier.target) barrier.release();
+      await barrier.promise;
+      if (barrier.arrivals >= barrier.target) this.lifecycleHeadReadBarrier = null;
+    }
+    return snapshot;
+  }
+  holdLifecycleHeadReads(target) {
+    let release;
+    const promise = new Promise(resolve => { release = resolve; });
+    this.lifecycleHeadReadBarrier = {target,arrivals:0,promise,release};
+  }
   async batch(statements) {
     if (this.beforePermitClaim && statements[0]?.sql?.includes("UPDATE trajectory_permits SET state = 'CLAIMED'")) {
       const hook = this.beforePermitClaim;
@@ -47,7 +63,7 @@ class MemoryD1 {
           return row && row.organization_id === values[0] ? row : null;
         }
         if (sql.includes("FROM trajectory_lifecycle_heads")) {
-          const head = db.lifecycleHeads.get(values[0]+"|"+values[1]); return head ? { ...head } : null;
+          return await db.readLifecycleHead(values[0]+"|"+values[1]);
         }
         if (sql.includes("FROM trajectory_permits")) {
           return [...db.permits.values()].find(x => x.organization_id === values[0] && x.token_hash === values[1]) ?? null;
@@ -365,6 +381,7 @@ test("lifecycle transitions use a compare-and-swap head and reject stale concurr
     reason_code:event_type==="SUSPENDED"?"DPR_SUSPENDED":"DPR_REVOKED",
     evidence_references:["evidence:"+event_id]
   });
+  db.holdLifecycleHeadReads(2);
   const results = await Promise.all([
     appendDelegationLifecycleEvent(req(tokens.admin,event("cas-suspend","SUSPENDED")),env,record.record_id),
     appendDelegationLifecycleEvent(req(tokens.admin,event("cas-revoke","REVOKED")),env,record.record_id)
