@@ -147,6 +147,21 @@ try {
   assert(successes[0].body.claim_status==="CLAIMED","Winning claim did not reach CLAIMED.");
   assert(successes[0].body.provider_execution==="NOT_PERFORMED","Provider execution must remain explicitly outside this service.");
 
+  const backupAdmin = await api("POST","/v1/admin/api-keys",tokens.adminKeys,{
+    label:"CI backup key administrator",
+    scopes:["admin:keys:write","admin:keys:read","admin:keys:revoke"]
+  });
+  assert(backupAdmin.status===201,"Backup admin key creation failed: "+JSON.stringify(backupAdmin.body));
+  const revoker = await api("POST","/v1/admin/api-keys",tokens.adminKeys,{
+    label:"CI key revocation operator",
+    scopes:["admin:keys:revoke"]
+  });
+  assert(revoker.status===201,"Key revoker creation failed: "+JSON.stringify(revoker.body));
+  const revokePrimaryAdmin = await api("POST","/v1/admin/api-keys/ci-admin-keys-001/revoke",revoker.body.api_key,{});
+  assert(revokePrimaryAdmin.status===200,"Primary admin key revocation failed: "+JSON.stringify(revokePrimaryAdmin.body));
+  const revokeFinalAdmin = await api("POST","/v1/admin/api-keys/"+backupAdmin.body.key_prefix+"/revoke",revoker.body.api_key,{});
+  assert(revokeFinalAdmin.status===409 && revokeFinalAdmin.body.error?.code==="LAST_ADMIN_KEY","Final admin key revocation was not blocked: "+JSON.stringify(revokeFinalAdmin.body));
+
   const read = await api("GET","/v1/trajectory/delegations/"+record.record_id,tokens.submitter);
   assert(read.status===200 && read.body.record?.record_id===record.record_id,"Persisted DPR could not be read back.");
 
@@ -183,6 +198,7 @@ try {
     organization_id:organizationId,
     checks:[
       "API key creation, inventory, and revocation",
+      "backup administrator key retention and final-admin revocation guard",
       "authenticated DPR intake",
       "independent authority attestation",
       "administrator lifecycle activation",
@@ -192,7 +208,7 @@ try {
       "single-permit idempotency: duplicate action digest rejected",
       "DPR read-back"
     ],
-    api_key_management_statuses:[provisioned.status,inventory.status,revokedKey.status],
+    api_key_management_statuses:[provisioned.status,inventory.status,revokedKey.status,backupAdmin.status,revoker.status,revokePrimaryAdmin.status,revokeFinalAdmin.status],
     claim_statuses:claims.map((result)=>result.status),
     duplicate_authorization_status:idempotentReplay.status,
     duplicate_authorization_error:idempotentReplay.body.error.code,
