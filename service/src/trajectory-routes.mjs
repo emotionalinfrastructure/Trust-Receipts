@@ -391,10 +391,14 @@ export async function claimTrajectoryPermit(request, env) {
   if (Date.parse(permit.expires_at) <= Date.parse(now)) {
     const eventId = randomId("tg_permit_event");
     const event = {event_id:eventId,permit_id:permit.permit_id,event_type:"EXPIRED",actor_id:actor.key_prefix,occurred_at:now,reason_code:"PERMIT_EXPIRED"};
-    await env.DB.batch([
-      env.DB.prepare("UPDATE trajectory_permits SET state = 'EXPIRED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
-      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'EXPIRED', ?, ?, 'PERMIT_EXPIRED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'EXPIRED'").bind(eventId,actor.key_prefix,now,JSON.stringify(event),permit.permit_id,actor.organization_id)
-    ]);
+    try {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE trajectory_permits SET state = 'EXPIRED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
+        env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'EXPIRED', ?, ?, 'PERMIT_EXPIRED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'EXPIRED'").bind(eventId,actor.key_prefix,now,JSON.stringify(event),permit.permit_id,actor.organization_id)
+      ]);
+    } catch {
+      fail(409, "PERMIT_STATE_CONFLICT", "The permit expiry transition was already processed by another request.");
+    }
     fail(409, "PERMIT_EXPIRED", "The execution permit has expired and cannot be claimed.");
   }
   const decisionRow = await env.DB.prepare("SELECT decision_id, organization_id, delegation_record_id, decision, decision_json FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?").bind(actor.organization_id,permit.decision_id).first();
@@ -429,10 +433,14 @@ export async function claimTrajectoryPermit(request, env) {
   if (evaluated.decision.decision !== "ALLOW" || evaluated.request_digest !== permit.request_digest) {
     const eventId = randomId("tg_permit_event");
     const event = {event_id:eventId,permit_id:permit.permit_id,event_type:"REVOKED",actor_id:actor.key_prefix,occurred_at:now,reason_code:"PRE_CLAIM_REVALIDATION_FAILED",revalidation_decision:evaluated.decision};
-    await env.DB.batch([
-      env.DB.prepare("UPDATE trajectory_permits SET state = 'REVOKED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
-      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'REVOKED', ?, ?, 'PRE_CLAIM_REVALIDATION_FAILED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'REVOKED'").bind(eventId,actor.key_prefix,now,JSON.stringify(event),permit.permit_id,actor.organization_id)
-    ]);
+    try {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE trajectory_permits SET state = 'REVOKED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
+        env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'REVOKED', ?, ?, 'PRE_CLAIM_REVALIDATION_FAILED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'REVOKED'").bind(eventId,actor.key_prefix,now,JSON.stringify(event),permit.permit_id,actor.organization_id)
+      ]);
+    } catch {
+      fail(409, "PERMIT_STATE_CONFLICT", "The permit revocation transition was already processed by another request.");
+    }
     fail(409, "PERMIT_REVALIDATION_FAILED", "Current state no longer supports this permit: " + evaluated.decision.reason_codes.join(", "), { decision: evaluated.decision });
   }
   const revalidationSnapshot = {decision:evaluated.decision,evaluation_snapshot:snapshot,source_decision_id:permit.decision_id,permit_id:permit.permit_id};
