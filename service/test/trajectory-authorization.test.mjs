@@ -133,6 +133,12 @@ test("denies an action explicitly listed in both allowed and denied sets", async
   assert.equal(result.decision.permit, null);
 });
 
+test("denies an action attributed to a different delegate identity", async () => {
+  const result = await evaluate({ action: action({ delegate_id: "agent-spoofed" }) });
+  assert.equal(result.decision.decision, "DENY");
+  assert.ok(result.decision.reason_codes.includes("DELEGATE_IDENTITY_MISMATCH"));
+});
+
 test("denies an action outside the resource boundary", async () => {
   const result = await evaluate({ action: action({ target: "record:999" }) });
   assert.equal(result.decision.decision, "DENY");
