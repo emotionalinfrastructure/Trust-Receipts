@@ -3,6 +3,7 @@ import {
   appendDelegationLifecycleEvent,
   authorizeTrajectoryAction,
   createDelegation,
+  confirmTrajectoryDecision,
   getDelegation,
   validateDelegationAuthority,
 } from "./trajectory-routes.mjs";
@@ -796,6 +797,8 @@ async function route(request, env) {
   if (request.method === "POST" && path === "/v1/verify") return handleVerify(request, env);
   if (request.method === "POST" && path === "/v1/trajectory/delegations") return createDelegation(request, env);
   if (request.method === "POST" && path === "/v1/trajectory/authorize") return authorizeTrajectoryAction(request, env);
+  let trajectoryDecisionMatch = /^\/v1\/trajectory\/decisions\/([^/]+)\/confirm$/u.exec(path);
+  let trajectoryDecisionMatch = /^\/v1\/trajectory\/decisions\/([^/]+)\/confirm$/u.exec(path);
   let trajectoryMatch = /^\/v1\/trajectory\/delegations\/([^/]+)\/authority-validation$/u.exec(path);
   if (request.method === "POST" && trajectoryMatch) {
     return validateDelegationAuthority(request, env, decodeURIComponent(trajectoryMatch[1]));
