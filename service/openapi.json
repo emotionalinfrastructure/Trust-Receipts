@@ -756,7 +756,7 @@
       "post": {
         "operationId": "evaluateTrajectoryAuthorization",
         "summary": "Evaluate an action against persisted delegation evidence",
-        "description": "Requires trajectory:authorize. Loads the DPR, complete ancestry, authority attestations, and lifecycle history from the authenticated organization's D1 records, then persists an immutable decision. ALLOW is not an execution permit: this endpoint does not issue a token or call a provider.",
+        "description": "Requires trajectory:authorize and a delegate-bound API key. Loads the DPR, complete ancestry, authority attestations, and lifecycle history from the authenticated organization's D1 records. Caller-supplied confirmation objects are rejected. A principal-bound confirmation may be referenced by its pending decision ID and is consumed once. The endpoint persists a decision but never issues an execution token or calls a provider.",
         "security": [
           {
             "apiKeyBearer": []
@@ -843,11 +843,9 @@
                   "context_constraint_results": {
                     "type": "object"
                   },
-                  "confirmation": {
-                    "type": [
-                      "object",
-                      "null"
-                    ]
+                  "confirmation_decision_id": {
+                    "type": "string",
+                    "description": "Optional decision ID for a previously issued REQUIRE_CONFIRMATION decision with a principal-bound confirmation event. The event is consumed once."
                   }
                 }
               }
