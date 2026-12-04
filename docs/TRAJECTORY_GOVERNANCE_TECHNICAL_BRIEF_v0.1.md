@@ -101,6 +101,7 @@ This is not yet a production consequential execution gateway.
 - **Context constraints:** constrained DPRs fail closed because a trusted context-evidence registry is not implemented.
 - **Lifecycle gaps:** lifecycle event actors are administrator-only; principal-signed lifecycle events and correction/supersession workflows are not implemented.
 - **Adversarial inventory:** all 62 catalogued adversarial scenarios remain `NOT_EXECUTED`. The 63 Node tests and three sales scenarios do not substitute for full catalog execution.
+- **Administrative recovery:** bootstrap is database-enforced single-use and API keys can be created, inventoried, and revoked with scoped credentials. There is no automated break-glass recovery path if all administrative keys are lost.
 - **Independent assurance:** no external security review, pilot, inter-rater evaluation, certification, or conformance assessment has occurred.
 
 ## Technical demonstration runbook
