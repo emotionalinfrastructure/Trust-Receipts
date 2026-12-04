@@ -119,7 +119,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, and a
   assert.equal(db.lifecycle.length,1);
 
   const action = {
-    action_id:"action-1",action_type:"record.prepare",target:"knowledge-base:policy-drafts",
+    action_id:"action-1",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",
     recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",
     parameters:{format:"draft-summary"}
   };
