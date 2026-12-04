@@ -13,6 +13,7 @@ class MemoryD1 {
     this.dprs = new Map();
     this.authority = [];
     this.lifecycle = [];
+    this.lifecycleHeads = new Map();
     this.decisions = [];
     this.confirmations = [];
     this.permits = new Map();
@@ -36,6 +37,9 @@ class MemoryD1 {
         if (sql.includes("FROM trajectory_dprs")) {
           const row = db.dprs.get(values[1]);
           return row && row.organization_id === values[0] ? row : null;
+        }
+        if (sql.includes("FROM trajectory_lifecycle_heads")) {
+          return db.lifecycleHeads.get(values[0]+"|"+values[1]) ?? null;
         }
         if (sql.includes("FROM trajectory_permits")) {
           return [...db.permits.values()].find(x => x.organization_id === values[0] && x.token_hash === values[1]) ?? null;
@@ -66,15 +70,28 @@ class MemoryD1 {
           const [record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at] = values;
           if (db.dprs.has(record_id)) throw new Error("UNIQUE constraint failed: trajectory_dprs.record_id");
           db.dprs.set(record_id,{record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,authority_validation_status:"pending",issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at});
+          db.lifecycleHeads.set(organization_id+"|"+record_id,{organization_id,delegation_record_id:record_id,version:0,state:"pending",last_effective_at:issued_at,last_event_id:null,updated_at:created_at});
         } else if (sql.includes("INSERT INTO trajectory_authority_validation_events")) {
           const [event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json] = values;
           if (db.authority.some(x => x.organization_id === organization_id && x.delegation_record_id === delegation_record_id)) {
             throw new Error("UNIQUE constraint failed: trajectory_authority_validation_events.organization_id, trajectory_authority_validation_events.delegation_record_id");
           }
           db.authority.push({event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json});
+        } else if (sql.includes("UPDATE trajectory_lifecycle_heads")) {
+          const [state,last_effective_at,last_event_id,updated_at,organization_id,delegation_record_id,version,oldState,oldEffective] = values;
+          const key = organization_id+"|"+delegation_record_id;
+          const head = db.lifecycleHeads.get(key);
+          if (head && head.version === version && head.state === oldState && head.last_effective_at === oldEffective) {
+            Object.assign(head,{version:version+1,state,last_effective_at,last_event_id,updated_at});
+            return {meta:{changes:1}};
+          }
+          return {meta:{changes:0}};
         } else if (sql.includes("INSERT INTO trajectory_lifecycle_events")) {
           const [event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at] = values;
+          const head = db.lifecycleHeads.get(organization_id+"|"+delegation_record_id);
+          if (sql.includes("SELECT ?") && (!head || head.last_event_id !== event_id || head.version !== values[16])) return {meta:{changes:0}};
           db.lifecycle.push({event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at});
+          return {meta:{changes:1}};
         } else if (sql.includes("INSERT INTO trajectory_authorization_decisions")) {
           if (sql.includes("SELECT ?")) {
             const [decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at,permit_id,permit_org,claimed_at] = values;
@@ -306,6 +323,43 @@ test("permit is revoked when delegation is revoked before claim", async () => {
   assert.equal((await readJson(claim)).error.code,"PERMIT_REVALIDATION_FAILED");
   assert.equal([...db.permits.values()][0].state,"REVOKED");
   assert.equal(db.permitEvents.at(-1).event_type,"REVOKED");
+});
+
+test("lifecycle transitions use a compare-and-swap head and reject stale concurrent writes", async () => {
+  const {db,env,tokens,req,record} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  await validateDelegationAuthority(req(tokens.validator,{outcome:"validated",evidence_reference:"evidence:authority",validation_basis:"Reviewed authority."}),env,record.record_id);
+  const activation = {
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"cas-activate",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,
+    occurred_at:"2020-01-01T00:00:00.000Z",effective_at:"2020-01-01T00:00:00.000Z",
+    actor:{actor_id:"prefix-admin",actor_type:"authorized_administrator"},
+    authority_reference:"authority:admin",reason_code:"DPR_ACTIVATED",evidence_references:["evidence:activation"]
+  };
+  const activated = await appendDelegationLifecycleEvent(req(tokens.admin,activation),env,record.record_id);
+  assert.equal(activated.status,201);
+  const head = db.lifecycleHeads.get("org-test|"+record.record_id);
+  assert.equal(head.version,1);
+  assert.equal(head.state,"active");
+  assert.equal(head.last_event_id,"cas-activate");
+
+  const now = new Date().toISOString();
+  const event = (event_id,event_type) => ({
+    ...activation,event_id,event_type,occurred_at:now,effective_at:now,
+    reason_code:event_type==="SUSPENDED"?"DPR_SUSPENDED":"DPR_REVOKED",
+    evidence_references:["evidence:"+event_id]
+  });
+  const results = await Promise.all([
+    appendDelegationLifecycleEvent(req(tokens.admin,event("cas-suspend","SUSPENDED")),env,record.record_id),
+    appendDelegationLifecycleEvent(req(tokens.admin,event("cas-revoke","REVOKED")),env,record.record_id)
+  ]);
+  assert.equal(results.filter(x=>x.status===201).length,1);
+  assert.equal(results.filter(x=>x.status===409).length,1);
+  const loser = results.find(x=>x.status===409);
+  assert.equal((await readJson(loser)).error.code,"LIFECYCLE_CONCURRENT_MODIFICATION");
+  assert.equal(db.lifecycle.length,2);
+  assert.equal(head.version,2);
+  assert.equal(db.lifecycle.some(x=>x.event_id===head.last_event_id),true);
 });
 
 test("DPR submitter cannot validate their own authority", async () => {
