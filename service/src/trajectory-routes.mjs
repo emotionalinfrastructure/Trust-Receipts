@@ -190,7 +190,6 @@ export async function appendDelegationLifecycleEvent(request, env, recordId) {
     fail(409, "INVALID_LIFECYCLE_TRANSITION", "Event is not valid from lifecycle state " + head.state + ".");
   }
   const nextVersion = head.version + 1;
-  const nextVersion = head.version + 1;
   const nextState = {
     ACTIVATED:"active",
     SUSPENDED:"suspended",
