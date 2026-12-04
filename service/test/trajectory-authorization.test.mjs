@@ -61,6 +61,7 @@ function activeEvent(recordId = "dpr-1") {
 
 function action(overrides = {}) {
   return {
+    delegate_id: "agent-1",
     action_id: "action-1",
     action_type: "record.prepare",
     target: "record:123",
