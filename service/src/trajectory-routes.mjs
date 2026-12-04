@@ -47,6 +47,18 @@ function response(request, env, body, status=200) {
   if (origin && (allowed.includes(origin) || allowed.includes("*"))) headers["access-control-allow-origin"] = allowed.includes("*") ? "*" : origin;
   return new Response(JSON.stringify(body, null, 2), { status, headers });
 }
+function requireFreshConfirmationDecision(createdAt, env) {
+  const ttlSeconds = Number(env.DECISION_TTL_SECONDS ?? 600);
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds < 60 || ttlSeconds > 3600) {
+    fail(500, "CONFIRMATION_TTL_CONFIGURATION_INVALID", "DECISION_TTL_SECONDS must be an integer between 60 and 3600.");
+  }
+  const createdMs = Date.parse(createdAt);
+  const ageMs = Date.now() - createdMs;
+  if (!Number.isFinite(createdMs) || ageMs < 0 || ageMs > ttlSeconds * 1000) {
+    fail(410, "CONFIRMATION_WINDOW_EXPIRED", "The confirmation decision is outside its permitted confirmation window. Create a new authorization decision.");
+  }
+}
+
 async function getRecord(env, org, id) {
   const row = await env.DB.prepare("SELECT record_id, record_json, created_by_key_prefix FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(org,id).first();
   if (!row) return null;
@@ -260,11 +272,12 @@ export async function authorizeTrajectoryAction(request, env) {
       fail(422, "INVALID_CONFIRMATION_DECISION_ID", "confirmation_decision_id must be a non-empty decision identifier.");
     }
     const pendingRow = await env.DB.prepare(
-      "SELECT decision_id, delegation_record_id, decision_json FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?"
+      "SELECT decision_id, delegation_record_id, decision_json, created_at FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?"
     ).bind(actor.organization_id,body.confirmation_decision_id).first();
     if (!pendingRow || pendingRow.delegation_record_id !== recordId) {
       fail(404, "CONFIRMATION_DECISION_NOT_FOUND", "The referenced confirmation decision does not exist for this DPR.");
     }
+    requireFreshConfirmationDecision(pendingRow.created_at,env);
     const pendingSnapshot = JSON.parse(pendingRow.decision_json);
     const pendingDecision = pendingSnapshot.decision ?? pendingSnapshot;
     if (pendingDecision.decision !== "REQUIRE_CONFIRMATION" ||
@@ -389,11 +402,12 @@ export async function authorizeTrajectoryAction(request, env) {
 
 export async function confirmTrajectoryDecision(request, env, decisionId) {
   const actor = await auth(request, env, "trajectory:confirm");
-  const row = await env.DB.prepare("SELECT decision_id, delegation_record_id, decision, decision_json FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?").bind(actor.organization_id,decisionId).first();
+  const row = await env.DB.prepare("SELECT decision_id, delegation_record_id, decision, decision_json, created_at FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?").bind(actor.organization_id,decisionId).first();
   if (!row) fail(404, "DECISION_NOT_FOUND", "The authorization decision does not exist.");
   const snapshot = JSON.parse(row.decision_json);
   const decision = snapshot.decision ?? snapshot;
   if (decision.decision !== "REQUIRE_CONFIRMATION") fail(409, "CONFIRMATION_NOT_REQUIRED", "Only a decision currently requiring confirmation can receive a confirmation attestation.");
+  requireFreshConfirmationDecision(row.created_at,env);
   const stored = await getRecord(env,actor.organization_id,row.delegation_record_id);
   if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
   const principalType = stored.record.principal.principal_type === "human" ? "human"
