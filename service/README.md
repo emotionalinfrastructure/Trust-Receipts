@@ -90,6 +90,22 @@ npm run check
 
 `npm run check` runs the Node test suite and a Wrangler dry-run bundle.
 
+## Trajectory Governance evaluator demonstration
+
+The extension's synthetic sales demonstration is separate from the operational receipt API. It executes the semantic evaluator against a committed, explicitly synthetic dataset; it does not call the Worker, write D1, issue an opaque execution token, or invoke an external provider.
+
+Run from a clean checkout:
+
+```bash
+cd service
+npm ci
+npm run demo:trajectory
+```
+
+The dataset is `service/examples/trajectory-sales-demo.json`. It includes an in-scope internal draft action requiring action-bound human confirmation, an external-recipient attempt that must be denied, and an action after delegation revocation that must be denied. The runner prints the expected and observed decision, reason codes, action digest, and an explicit claim boundary.
+
+This is appropriate for a technical walkthrough of the candidate evaluator only. Do not present it as a live customer workflow, production authorization service, persisted audit record, provider enforcement, or evidence of regulatory compliance. The synthetic organization and identities are not customer data.
+
 ## Deployment
 
 The operational service is the Cloudflare Worker defined by **`service/wrangler.toml`**. There is no root-level Wrangler configuration; the repository root holds the specification and Python reference implementation, not a deployable Worker.
