@@ -48,7 +48,7 @@ function response(request, env, body, status=200) {
   return new Response(JSON.stringify(body, null, 2), { status, headers });
 }
 async function getRecord(env, org, id) {
-  const row = await env.DB.prepare("SELECT record_id, record_json, created_by_key_prefix FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(org,id).first();
+  const row = await env.DB.prepare("SELECT record_id, record_json, created_by_key_prefix, lifecycle_version FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(org,id).first();
   if (!row) return null;
   return { ...row, record: JSON.parse(row.record_json) };
 }
@@ -174,10 +174,28 @@ export async function appendDelegationLifecycleEvent(request, env, recordId) {
   if (!transitions[event.event_type]?.includes(state)) fail(409, "INVALID_LIFECYCLE_TRANSITION", "Event is not valid from lifecycle state " + state + ".");
   const digest = await digestCanonicalValue(event);
   const createdAt = isoNow();
-  await env.DB.prepare("INSERT INTO trajectory_lifecycle_events (event_id, organization_id, delegation_record_id, event_type, occurred_at, effective_at, actor_id, actor_type, authority_reference, reason_code, evidence_references_json, event_digest, event_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
-    event.event_id,actor.organization_id,recordId,event.event_type,event.occurred_at,event.effective_at,event.actor.actor_id,event.actor.actor_type,event.authority_reference,event.reason_code,JSON.stringify(event.evidence_references),digest,JSON.stringify(event),createdAt
-  ).run();
-  return response(request, env, { record_id:recordId, event_id:event.event_id, event_type:event.event_type, event_digest:digest, created_at:createdAt },201);
+  const expectedVersion = Number(stored.lifecycle_version ?? 0);
+  const nextVersion = expectedVersion + 1;
+  let batch;
+  try {
+    batch = await env.DB.batch([
+      env.DB.prepare("UPDATE trajectory_dprs SET lifecycle_version = lifecycle_version + 1 WHERE organization_id = ? AND record_id = ? AND lifecycle_version = ?").bind(
+        actor.organization_id,recordId,expectedVersion
+      ),
+      env.DB.prepare("INSERT INTO trajectory_lifecycle_events (event_id, organization_id, delegation_record_id, event_type, occurred_at, effective_at, actor_id, actor_type, authority_reference, reason_code, evidence_references_json, event_digest, event_json, created_at, state_version) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lifecycle_version FROM trajectory_dprs WHERE organization_id = ? AND record_id = ? AND lifecycle_version = ?").bind(
+        event.event_id,actor.organization_id,recordId,event.event_type,event.occurred_at,event.effective_at,event.actor.actor_id,event.actor.actor_type,event.authority_reference,event.reason_code,JSON.stringify(event.evidence_references),digest,JSON.stringify(event),createdAt,actor.organization_id,recordId,nextVersion
+      )
+    ]);
+  } catch (error) {
+    if (String(error?.message ?? "").includes("UNIQUE constraint failed")) {
+      fail(409, "LIFECYCLE_CONCURRENT_MODIFICATION", "Another lifecycle event committed at the same state version. Reload the current state before retrying.");
+    }
+    throw error;
+  }
+  if ((batch?.[0]?.meta?.changes ?? 0) !== 1 || (batch?.[1]?.meta?.changes ?? 0) !== 1) {
+    fail(409, "LIFECYCLE_CONCURRENT_MODIFICATION", "Lifecycle state changed while this event was being committed. Reload the current state before retrying.");
+  }
+  return response(request, env, { record_id:recordId, event_id:event.event_id, event_type:event.event_type, event_digest:digest, state_version:nextVersion, created_at:createdAt },201);
 }
 
 export async function authorizeTrajectoryAction(request, env) {
