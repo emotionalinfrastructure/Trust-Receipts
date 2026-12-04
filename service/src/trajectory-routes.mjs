@@ -326,6 +326,99 @@ export async function confirmTrajectoryDecision(request, env, decisionId) {
   return response(request,env,{decision_id:decisionId,confirmation_event_id:eventId,status:"confirmed",action_digest:event.action_digest,recipient:event.recipient,confirmed_at:confirmedAt},201);
 }
 
+export async function claimTrajectoryPermit(request, env) {
+  const actor = await auth(request, env, "trajectory:permits:claim");
+  const body = await json(request);
+  if (typeof body.execution_permit !== "string" || body.execution_permit.length < 20 ||
+      typeof body.request_digest !== "string" || !/^sha256:[a-f0-9]{64}$/u.test(body.request_digest)) {
+    fail(422, "PERMIT_CLAIM_INPUT_INVALID", "execution_permit and a SHA-256 request_digest are required.");
+  }
+  const tokenHash = await sha256Text(body.execution_permit);
+  const permit = await env.DB.prepare("SELECT permit_id, organization_id, decision_id, token_hash, request_digest, state, issued_at, expires_at, claimed_at FROM trajectory_permits WHERE organization_id = ? AND token_hash = ?").bind(actor.organization_id,tokenHash).first();
+  if (!permit) fail(404, "PERMIT_NOT_FOUND", "The execution permit does not exist.");
+  if (permit.state !== "ISSUED") fail(409, "PERMIT_ALREADY_CONSUMED", "The execution permit is not in the ISSUED state.");
+  if (permit.request_digest !== body.request_digest) fail(409, "PERMIT_DIGEST_MISMATCH", "The supplied request digest does not match the permit binding.");
+  const now = isoNow();
+  if (Date.parse(permit.expires_at) <= Date.parse(now)) {
+    const eventId = randomId("tg_permit_event");
+    const event = {event_id:eventId,permit_id:permit.permit_id,event_type:"EXPIRED",actor_id:actor.key_prefix,occurred_at:now,reason_code:"PERMIT_EXPIRED"};
+    await env.DB.batch([
+      env.DB.prepare("UPDATE trajectory_permits SET state = 'EXPIRED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
+      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'EXPIRED', ?, ?, 'PERMIT_EXPIRED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'EXPIRED'").bind(eventId,actor.key_prefix,now,JSON.stringify(event),permit.permit_id,actor.organization_id)
+    ]);
+    fail(409, "PERMIT_EXPIRED", "The execution permit has expired and cannot be claimed.");
+  }
+  const decisionRow = await env.DB.prepare("SELECT decision_id, organization_id, delegation_record_id, decision, decision_json FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?").bind(actor.organization_id,permit.decision_id).first();
+  if (!decisionRow || decisionRow.decision !== "ALLOW") fail(409, "PERMIT_DECISION_UNAVAILABLE", "The original ALLOW decision is unavailable.");
+  const originalSnapshot = JSON.parse(decisionRow.decision_json);
+  const snapshot = originalSnapshot.evaluation_snapshot;
+  if (!snapshot?.action || !snapshot?.policy) fail(409, "PERMIT_SNAPSHOT_UNAVAILABLE", "The original action and policy snapshot cannot be revalidated.");
+  const stored = await getRecord(env,actor.organization_id,decisionRow.delegation_record_id);
+  if (!stored) fail(409, "PERMIT_DPR_UNAVAILABLE", "The delegation record is unavailable.");
+  if (actor.subject_type !== "delegate" || actor.subject_id !== stored.record.delegate.delegate_id) fail(403, "DELEGATE_IDENTITY_NOT_BOUND", "The claiming credential is not bound to the delegate identified by this DPR.");
+  if ((stored.record.scope.context_constraints ?? []).length > 0) fail(409, "CONTEXT_CONSTRAINT_EVIDENCE_UNAVAILABLE", "This deployment has no trusted context-evidence registry; constrained permits cannot be claimed.");
+  const chain = await getChain(env,actor.organization_id,stored.record);
+  const records = [stored.record,...chain.ancestors];
+  const events = await getEventsForChain(env,actor.organization_id,records);
+  const statuses = {};
+  for (const item of records) statuses[item.record_id] = await getAuthorityStatus(env,actor.organization_id,item.record_id);
+  const confirmationRow = await env.DB.prepare(
+    "SELECT event_id, action_digest, recipient, confirmation_reference, confirmed_at FROM trajectory_human_confirmation_events WHERE organization_id = ? AND delegation_record_id = ? AND action_digest = ? AND recipient IS ? ORDER BY confirmed_at DESC LIMIT 1"
+  ).bind(actor.organization_id,stored.record.record_id,permit.request_digest,snapshot.action.recipient ?? null).first();
+  const confirmation = confirmationRow ? {
+    status:"confirmed",action_digest:confirmationRow.action_digest,recipient:confirmationRow.recipient,
+    confirmation_reference:confirmationRow.confirmation_reference,confirmed_at:confirmationRow.confirmed_at
+  } : null;
+  const revalidationId = randomId("tg_revalidation");
+  const evaluated = await evaluateTrajectoryAuthorization({
+    record:stored.record,ancestors:chain.ancestors,lifecycleEvents:events,
+    authorityValidationStatuses:statuses,action:snapshot.action,contextConstraintResults:{},
+    confirmation,policy:snapshot.policy,now,decisionId:revalidationId
+  });
+  if (evaluated.decision.decision !== "ALLOW" || evaluated.request_digest !== permit.request_digest) {
+    const eventId = randomId("tg_permit_event");
+    const event = {event_id:eventId,permit_id:permit.permit_id,event_type:"REVOKED",actor_id:actor.key_prefix,occurred_at:now,reason_code:"PRE_CLAIM_REVALIDATION_FAILED",revalidation_decision:evaluated.decision};
+    await env.DB.batch([
+      env.DB.prepare("UPDATE trajectory_permits SET state = 'REVOKED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
+      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'REVOKED', ?, ?, 'PRE_CLAIM_REVALIDATION_FAILED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'REVOKED'").bind(eventId,actor.key_prefix,now,JSON.stringify(event),permit.permit_id,actor.organization_id)
+    ]);
+    fail(409, "PERMIT_REVALIDATION_FAILED", "Current delegation, authority, lifecycle, confirmation, or action state no longer supports this permit.", evaluated.decision.reason_codes);
+  }
+  const revalidationSnapshot = {decision:evaluated.decision,evaluation_snapshot:snapshot,source_decision_id:permit.decision_id,permit_id:permit.permit_id};
+  const claimedAt = isoNow();
+  const eventId = randomId("tg_permit_event");
+  const event = {event_id:eventId,permit_id:permit.permit_id,event_type:"CLAIMED",actor_id:actor.key_prefix,occurred_at:claimedAt,reason_code:"PRE_PROVIDER_REVALIDATION_PASSED",revalidation_decision_id:revalidationId,request_digest:permit.request_digest};
+  let batch;
+  try {
+    batch = await env.DB.batch([
+      env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
+        revalidationId,actor.organization_id,stored.record.record_id,snapshot.action.action_id,permit.request_digest,"ALLOW",JSON.stringify(revalidationSnapshot),claimedAt
+      ),
+      env.DB.prepare("UPDATE trajectory_permits SET state = 'CLAIMED', claimed_at = ? WHERE permit_id = ? AND organization_id = ? AND token_hash = ? AND request_digest = ? AND state = 'ISSUED' AND expires_at > ?").bind(
+        claimedAt,permit.permit_id,actor.organization_id,tokenHash,permit.request_digest,claimedAt
+      ),
+      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'CLAIMED', ?, ?, 'PRE_PROVIDER_REVALIDATION_PASSED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND token_hash = ? AND state = 'CLAIMED' AND claimed_at = ?").bind(
+        eventId,actor.key_prefix,claimedAt,JSON.stringify(event),permit.permit_id,actor.organization_id,tokenHash,claimedAt
+      )
+    ]);
+  } catch {
+    fail(409, "PERMIT_CLAIM_CONFLICT", "The permit was claimed concurrently or its one-use event could not be committed.");
+  }
+  const changed = batch?.[1]?.meta?.changes ?? 0;
+  if (changed !== 1) fail(409, "PERMIT_ALREADY_CONSUMED", "Another request consumed this one-use permit before the claim completed.");
+  return response(request,env,{
+    permit_id:permit.permit_id,
+    decision_id:permit.decision_id,
+    revalidation_decision_id:revalidationId,
+    request_digest:permit.request_digest,
+    claim_status:"CLAIMED",
+    claimed_at:claimedAt,
+    one_use:true,
+    provider_execution:"NOT_PERFORMED",
+    execution_boundary:"The permit has been atomically consumed after current-state revalidation. This service does not call the provider; the integrating system must submit only the exact action bound to this digest and record provider outcome separately."
+  },201);
+}
+
 export async function getDelegation(request, env, recordId) {
   const actor = await auth(request, env, "trajectory:dprs:read");
   const stored = await getRecord(env, actor.organization_id, recordId);
