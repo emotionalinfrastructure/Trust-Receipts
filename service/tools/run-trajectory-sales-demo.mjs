@@ -46,7 +46,7 @@ for (const scenario of fixture.scenarios) {
     record: fixture.delegation,
     authorityValidationStatuses: authorityStatusMap(fixture.delegation, fixture),
     lifecycleEvents: events,
-    action: scenario.action,
+    action: { ...scenario.action, delegate_id: fixture.delegation.delegate.delegate_id },
     policy: fixture.policy,
     now,
     decisionId: `decision-${scenario.id}`,
