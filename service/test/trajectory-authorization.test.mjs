@@ -206,3 +206,43 @@ test("denies a child whose scope exceeds its parent", async () => {
   assert.equal(result.decision.decision, "DENY");
   assert.ok(result.decision.reason_codes.includes("CHILD_SCOPE_EXCEEDS_PARENT"));
 });
+
+
+test("does not allow confirmation for a different recipient", async () => {
+  const record = dpr({ constraints: { ...dpr().constraints, human_confirmation_required: true } });
+  const pending = await evaluate({ record });
+  const confirmation = {
+    status: "confirmed",
+    action_digest: pending.request_digest,
+    recipient: "external:recipient",
+    confirmation_reference: "confirmation-2",
+    confirmed_at: NOW,
+  };
+  const result = await evaluate({ record, confirmation });
+  assert.equal(result.decision.decision, "REQUIRE_CONFIRMATION");
+});
+
+test("does not allow a child to weaken inherited human-confirmation requirements", async () => {
+  const parent = dpr({
+    record_id: "dpr-parent",
+    delegate: { delegate_id: "agent-parent", delegate_type: "ai_agent" },
+    constraints: { ...dpr().constraints, human_confirmation_required: true },
+    subdelegation: { allowed: true, max_depth: 2 },
+  });
+  const child = dpr({
+    record_id: "dpr-child",
+    principal: { principal_id: "agent-parent", principal_type: "service_identity" },
+    parent_delegation: {
+      parent_record_id: "dpr-parent",
+      delegator_id: "agent-parent",
+      delegation_depth: 1,
+    },
+  });
+  const result = await evaluate({
+    record: child,
+    ancestors: [parent],
+    lifecycleEvents: [...activeEvent("dpr-parent"), ...activeEvent("dpr-child")],
+  });
+  assert.equal(result.decision.decision, "DENY");
+  assert.ok(result.decision.reason_codes.includes("CHILD_CONFIRMATION_REQUIREMENT_WEAKENED"));
+});
