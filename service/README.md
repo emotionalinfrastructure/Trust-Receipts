@@ -275,7 +275,8 @@ The Worker now exposes organization-scoped Trajectory Governance endpoints. API 
 | `POST /v1/trajectory/delegations/{record_id}/authority-validation` | `trajectory:authority:validate` | Record a separate validator's decision; submitter key is rejected |
 | `POST /v1/trajectory/delegations/{record_id}/lifecycle-events` | `trajectory:lifecycle:write` and `trajectory:lifecycle:admin` | Append authorized administrator lifecycle events |
 | `POST /v1/trajectory/authorize` | `trajectory:authorize` | Load persisted evidence, evaluate an action, persist the decision, and issue an opaque permit only for ALLOW |
-| `POST /v1/trajectory/decisions/{decision_id}/confirm` | `trajectory:confirm` | Record principal-bound human confirmation for the exact action digest and recipient |\n| `POST /v1/trajectory/permits/claim` | `trajectory:permits:claim` | Revalidate current evidence and atomically consume a one-use permit before provider submission |
+| `POST /v1/trajectory/decisions/{decision_id}/confirm` | `trajectory:confirm` | Record principal-bound human confirmation for the exact action digest and recipient |
+| `POST /v1/trajectory/permits/claim` | `trajectory:permits:claim` | Revalidate current evidence and atomically consume a one-use permit before provider submission |
 
 The API contract is in `openapi.json`. Bootstrap scope values are validated against the supported scope list.
 
@@ -289,8 +290,17 @@ The API contract is in `openapi.json`. Bootstrap scope values are validated agai
 
 - Principal confirmation is separately authenticated and bound to the pending decision, exact action digest, recipient, and principal identity. A confirmation event can be consumed only once for permit issuance.
 - The permit-claim route revalidates the stored action and current DPR ancestry, authority, lifecycle, and confirmation before atomically claiming the token. The service does not execute the provider action; the claim is a pre-provider control.
-- Lifecycle transition validation is not yet protected by a transaction-safe lifecycle version/head mechanism. Concurrent lifecycle mutation versus permit claim remains a release blocker.
+- Lifecycle transitions advance a materialized per-DPR lifecycle head with a version/state compare-and-swap in the same D1 batch as the immutable event insertion. Each permit is bound to the lifecycle versions of every DPR in its delegation chain; claim-time SQL checks those versions in the same conditional update that consumes the permit. Unit coverage exercises a stale concurrent lifecycle write, and CI exercises two simultaneous claims against local D1. Cross-process lifecycle races and production D1 behavior still require independent verification.
 - Authorization decisions are persisted per organization. `ALLOW` issues a short-lived opaque permit that is returned once. The permit must be claimed using a separate delegate-bound key; claim revalidates the current delegation chain, authority, lifecycle, confirmation, and action digest before atomically transitioning the permit to CLAIMED. The action descriptor must include `delegate_id`, which must match the persisted DPR delegate and is included in the canonical request digest to prevent actor substitution.
 - No external provider is called or verified. A successful claim is a pre-provider control only; the integrating system must submit only the exact action bound to the claimed digest and separately record the provider outcome. This service does not yet mediate or verify provider execution.
 
-The route tests exercise DPR intake, distinct authority attestation, administrator lifecycle activation, principal confirmation, ALLOW/INDETERMINATE decisions, opaque permit issuance, one-use claim, digest mismatch, replay rejection, revocation-before-claim, submitter/validator separation, and rejection of unbound delegate credentials. Clean D1 migration and Worker bundling are separately checked by CI.
+### CI-generated sales and integration evidence
+
+Each successful operational-service workflow publishes two machine-readable reports as a 90-day GitHub Actions artifact named `trajectory-governance-evidence-<commit-sha>`:
+
+- `trajectory-sales-demo-report.json` — three explicitly synthetic evaluator scenarios, expected/actual decisions, reason codes, and canonical action digests.
+- `trajectory-d1-integration-report.json` — authenticated local-D1 route checks and the concurrent one-use permit claim result.
+
+These reports are reproducible engineering evidence, not customer data, production deployment records, provider execution receipts, or compliance certifications. The workflow run and commit SHA are the evidence provenance.
+
+The route tests exercise DPR intake, distinct authority attestation, administrator lifecycle activation, principal confirmation, ALLOW/INDETERMINATE decisions, opaque permit issuance, one-use claim, digest mismatch, replay rejection, revocation-before-claim, lifecycle compare-and-swap, submitter/validator separation, and rejection of unbound delegate credentials. The operational-service CI applies all migrations to a clean local D1 database, runs an end-to-end authenticated Worker integration against that database, submits two concurrent claims for the same permit and asserts exactly one 201 and one 409, executes the sales evaluator, uploads machine-readable JSON evidence artifacts, and bundles the Worker without deploying.
