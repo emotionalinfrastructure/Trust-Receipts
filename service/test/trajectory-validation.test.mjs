@@ -16,6 +16,7 @@ test("accepts a structurally valid DPR submitted as pending authority validation
 
 test("rejects a DPR that self-asserts validated authority", () => {
   const record = structuredClone(demo.delegation);
+  record.authority_source.validation_status = "validated";
   assert.ok(validateDelegationProvenanceRecord(record).some((error) => error.field === "authority_source"));
 });
 
