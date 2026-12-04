@@ -426,11 +426,11 @@ async function handleRevokeApiKey(request, env, keyPrefix) {
   ).bind(auth.organization_id,keyPrefix).first();
   if (!target) throw new HttpError(404,"API_KEY_NOT_FOUND","The API key does not exist in this organization.");
   if (target.status !== "active") throw new HttpError(409,"API_KEY_NOT_ACTIVE","Only an active API key can be revoked.");
-  if (parseScopes(target.scopes_json).includes("admin:keys:write")) {
+  if (parseScopes(target.scopes_json).some(scope=>scope==="admin:keys:write" || scope==="admin:*")) {
     const activeRows = await env.DB.prepare(
       "SELECT scopes_json FROM api_keys WHERE organization_id = ? AND status = 'active'"
     ).bind(auth.organization_id).all();
-    const activeAdminCount = (activeRows.results ?? []).filter(row=>parseScopes(row.scopes_json).includes("admin:keys:write")).length;
+    const activeAdminCount = (activeRows.results ?? []).filter(row=>parseScopes(row.scopes_json).some(scope=>scope==="admin:keys:write" || scope==="admin:*")).length;
     if (activeAdminCount <= 1) {
       throw new HttpError(409,"LAST_ADMIN_KEY","The final active API key with admin:keys:write cannot be revoked.");
     }
