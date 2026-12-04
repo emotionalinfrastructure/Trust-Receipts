@@ -413,7 +413,7 @@ Operational-service workflow [47433595990](https://github.com/emotionalinfrastru
 - CI upload of machine-readable D1 integration and sales demonstration reports;
 - Wrangler Worker dry-run bundling.
 
-The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-790574904dd8f0c81f20a0c479acdad0dfe9a305` (artifact ID `15894250492`; SHA-256 `99bab314e0172d682d7abbf58418f118036c99db1c203e43f30c3170c386c24f`). Its D1 report records claim statuses `[201, 409]` and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
+The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-790574904dd8f0c81f20a0c479acdad0dfe9a305` (artifact ID `15894250492`; SHA-256 `99bab314e0172d682d7abbf58418f118036c99db1c203e43f30c3170c386c24f`). Its D1 report records API-key management statuses `[201, 200, 200, 201, 201, 200, 409]`, final-admin protection `409 LAST_ADMIN_KEY`, claim statuses `[201, 409]`, duplicate action rejection `409 ACTION_PERMIT_ALREADY_ISSUED`, and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
 
 The Python reference workflow [47431454385](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454385) passed on Python 3.10 and Python 3.12 for the candidate schema, fixture, unit-test, conformance-vector, example-receipt, and release-verification steps. No Python reference implementation changes followed that run.
 
