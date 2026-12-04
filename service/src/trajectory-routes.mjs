@@ -442,11 +442,11 @@ export async function claimTrajectoryPermit(request, env) {
   let batch;
   try {
     batch = await env.DB.batch([
-      env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
-        revalidationId,actor.organization_id,stored.record.record_id,snapshot.action.action_id,permit.request_digest,"ALLOW",JSON.stringify(revalidationSnapshot),claimedAt
-      ),
       env.DB.prepare("UPDATE trajectory_permits SET state = 'CLAIMED', claimed_at = ? WHERE permit_id = ? AND organization_id = ? AND token_hash = ? AND request_digest = ? AND state = 'ISSUED' AND expires_at > ?").bind(
         claimedAt,permit.permit_id,actor.organization_id,tokenHash,permit.request_digest,claimedAt
+      ),
+      env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'CLAIMED' AND claimed_at = ?").bind(
+        revalidationId,actor.organization_id,stored.record.record_id,snapshot.action.action_id,permit.request_digest,"ALLOW",JSON.stringify(revalidationSnapshot),claimedAt,permit.permit_id,actor.organization_id,claimedAt
       ),
       env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'CLAIMED', ?, ?, 'PRE_PROVIDER_REVALIDATION_PASSED', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND token_hash = ? AND state = 'CLAIMED' AND claimed_at = ?").bind(
         eventId,actor.key_prefix,claimedAt,JSON.stringify(event),permit.permit_id,actor.organization_id,tokenHash,claimedAt
@@ -455,7 +455,7 @@ export async function claimTrajectoryPermit(request, env) {
   } catch {
     fail(409, "PERMIT_CLAIM_CONFLICT", "The permit was claimed concurrently or its one-use event could not be committed.");
   }
-  const changed = batch?.[1]?.meta?.changes ?? 0;
+  const changed = batch?.[0]?.meta?.changes ?? 0;
   if (changed !== 1) fail(409, "PERMIT_ALREADY_CONSUMED", "Another request consumed this one-use permit before the claim completed.");
   return response(request,env,{
     permit_id:permit.permit_id,
