@@ -1,0 +1,213 @@
+import { evaluateTrajectoryAuthorization } from "./trajectory-authorization.mjs";
+import {
+  validateDelegationLifecycleEvent,
+  validateDelegationProvenanceRecord,
+} from "./trajectory-validation.mjs";
+import { digestCanonicalValue } from "./canonical.mjs";
+import { randomId, sha256Text } from "./crypto.mjs";
+
+function fail(status, code, message, details) {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code;
+  error.details = details;
+  throw error;
+}
+function isoNow() { return new Date().toISOString(); }
+function parseScopes(value) {
+  try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed : []; }
+  catch { return []; }
+}
+async function auth(request, env, scope) {
+  const token = /^Bearer\s+(.+)$/iu.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (!token) fail(401, "AUTHENTICATION_REQUIRED", "A bearer API key is required.");
+  const hash = await sha256Text(token);
+  const row = await env.DB.prepare("SELECT key_hash, organization_id, scopes_json, status, key_prefix FROM api_keys WHERE key_hash = ?").bind(hash).first();
+  if (!row || row.status !== "active") fail(401, "INVALID_API_KEY", "The API key is invalid or inactive.");
+  const scopes = parseScopes(row.scopes_json);
+  if (!scopes.includes(scope) && !scopes.includes("admin:*")) fail(403, "INSUFFICIENT_SCOPE", "The API key lacks " + scope + ".");
+  await env.DB.prepare("UPDATE api_keys SET last_used_at = ? WHERE key_hash = ?").bind(isoNow(), hash).run();
+  return { organization_id: row.organization_id, key_prefix: row.key_prefix, scopes };
+}
+async function json(request) {
+  let value;
+  try { value = await request.json(); } catch { fail(400, "INVALID_JSON", "Request body must be valid JSON."); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(422, "INVALID_BODY", "Request body must be a JSON object.");
+  return value;
+}
+function response(body, status=200) {
+  return new Response(JSON.stringify(body, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+}
+async function getRecord(env, org, id) {
+  const row = await env.DB.prepare("SELECT record_id, record_json, created_by_key_prefix FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(org,id).first();
+  if (!row) return null;
+  return { ...row, record: JSON.parse(row.record_json) };
+}
+async function getAuthorityStatus(env, org, id) {
+  const row = await env.DB.prepare("SELECT outcome FROM trajectory_authority_validation_events WHERE organization_id = ? AND delegation_record_id = ? ORDER BY occurred_at DESC, event_id DESC LIMIT 1").bind(org,id).first();
+  return row?.outcome ?? null;
+}
+async function getLifecycle(env, org, id) {
+  const result = await env.DB.prepare("SELECT event_json FROM trajectory_lifecycle_events WHERE organization_id = ? AND delegation_record_id = ? ORDER BY effective_at ASC, occurred_at ASC, event_id ASC").bind(org,id).all();
+  return (result.results ?? []).map(row => JSON.parse(row.event_json));
+}
+async function getChain(env, org, record) {
+  const ancestors = [];
+  const seen = new Set([record.record_id]);
+  let cursor = record;
+  while (cursor.parent_delegation?.parent_record_id) {
+    if (ancestors.length >= 32) fail(422, "PARENT_CHAIN_TOO_DEEP", "Delegation ancestry exceeds the supported depth.");
+    const id = cursor.parent_delegation.parent_record_id;
+    if (seen.has(id)) fail(422, "PARENT_CHAIN_CYCLE", "Delegation ancestry contains a cycle.");
+    seen.add(id);
+    const parent = await getRecord(env, org, id);
+    if (!parent) return { ancestors: [], complete: false };
+    ancestors.push(parent.record);
+    cursor = parent.record;
+  }
+  ancestors.reverse();
+  return { ancestors, complete: true };
+}
+async function getEventsForChain(env, org, records) {
+  const all = [];
+  for (const record of records) all.push(...await getLifecycle(env, org, record.record_id));
+  return all;
+}
+
+export async function createDelegation(request, env) {
+  const actor = await auth(request, env, "trajectory:dprs:write");
+  const body = await json(request);
+  const record = body.record;
+  const errors = validateDelegationProvenanceRecord(record);
+  if (errors.length) fail(422, "DPR_VALIDATION_FAILED", "Delegation provenance record is structurally invalid.", errors);
+  if (record.authority_source.validation_status !== "pending") fail(422, "AUTHORITY_STATUS_MUST_BE_PENDING", "Submitted DPRs must begin pending independent authority validation.");
+  if (record.parent_delegation) {
+    const parent = await getRecord(env, actor.organization_id, record.parent_delegation.parent_record_id);
+    if (!parent) fail(422, "PARENT_DPR_NOT_FOUND", "The referenced parent DPR does not exist in this organization.");
+    if (parent.record.delegate.delegate_id !== record.principal.principal_id) fail(422, "PARENT_DELEGATOR_MISMATCH", "The parent delegate must be the child principal.");
+  }
+  const digest = await digestCanonicalValue(record);
+  const createdAt = isoNow();
+  await env.DB.prepare(
+    "INSERT INTO trajectory_dprs (record_id, organization_id, schema_version, principal_id, delegate_id, parent_record_id, authority_validation_status, issued_at, effective_at, expires_at, record_digest, record_json, created_by_key_prefix, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(
+    record.record_id, actor.organization_id, record.schema_version, record.principal.principal_id,
+    record.delegate.delegate_id, record.parent_delegation?.parent_record_id ?? null,
+    record.issued_at, record.temporal.effective_at, record.temporal.expires_at,
+    digest, JSON.stringify(record), actor.key_prefix, createdAt
+  ).run();
+  return response({ record_id: record.record_id, organization_id: actor.organization_id, record_digest: digest, authority_validation: "pending", created_at: createdAt }, 201);
+}
+
+export async function validateDelegationAuthority(request, env, recordId) {
+  const actor = await auth(request, env, "trajectory:authority:validate");
+  const stored = await getRecord(env, actor.organization_id, recordId);
+  if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
+  if (stored.created_by_key_prefix === actor.key_prefix) fail(403, "INDEPENDENT_VALIDATOR_REQUIRED", "The DPR submitter cannot validate their own authority.");
+  const body = await json(request);
+  if (!["validated","invalid"].includes(body.outcome) ||
+      typeof body.evidence_reference !== "string" || !body.evidence_reference.trim() ||
+      typeof body.validation_basis !== "string" || !body.validation_basis.trim() ||
+      body.evidence_reference.length > 512 || body.validation_basis.length > 2000) {
+    fail(422, "INVALID_AUTHORITY_ATTESTATION", "outcome, evidence_reference, and validation_basis are required and bounded.");
+  }
+  const existing = await env.DB.prepare("SELECT outcome FROM trajectory_authority_validation_events WHERE organization_id = ? AND delegation_record_id = ? LIMIT 1").bind(actor.organization_id,recordId).first();
+  if (existing) fail(409, "AUTHORITY_ALREADY_ATTESTED", "Authority has already been attested. Corrections require a separately governed correction workflow.");
+  const occurredAt = isoNow();
+  const eventId = randomId("tg_auth");
+  const event = { event_id:eventId, delegation_record_id:recordId, outcome:body.outcome, validator_key_prefix:actor.key_prefix, evidence_reference:body.evidence_reference, validation_basis:body.validation_basis, occurred_at:occurredAt };
+  await env.DB.prepare("INSERT INTO trajectory_authority_validation_events (event_id, organization_id, delegation_record_id, outcome, validator_key_prefix, evidence_reference, validation_basis, occurred_at, event_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(eventId,actor.organization_id,recordId,body.outcome,actor.key_prefix,body.evidence_reference,body.validation_basis,occurredAt,JSON.stringify(event)).run();
+  return response({ record_id:recordId, authority_validation:body.outcome, event_id:eventId, occurred_at:occurredAt },201);
+}
+
+export async function appendDelegationLifecycleEvent(request, env, recordId) {
+  const actor = await auth(request, env, "trajectory:lifecycle:write");
+  const stored = await getRecord(env, actor.organization_id, recordId);
+  if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
+  const event = await json(request);
+  const errors = validateDelegationLifecycleEvent(event);
+  if (errors.length) fail(422, "LIFECYCLE_EVENT_INVALID", "Lifecycle event is structurally invalid.", errors);
+  if (event.delegation_record_id !== recordId) fail(422, "LIFECYCLE_RECORD_MISMATCH", "Event record ID does not match the route.");
+  if (event.actor.actor_type === "principal") {
+    if (event.actor.actor_id !== stored.record.principal.principal_id) fail(403, "LIFECYCLE_ACTOR_MISMATCH", "Principal event actor must match the DPR principal.");
+  } else if (event.actor.actor_type === "authorized_administrator") {
+    if (!actor.scopes.includes("trajectory:lifecycle:admin") && !actor.scopes.includes("admin:*")) fail(403, "ADMIN_LIFECYCLE_SCOPE_REQUIRED", "Administrative lifecycle changes require the separate admin scope.");
+    if (event.actor.actor_id !== actor.key_prefix) fail(403, "LIFECYCLE_ACTOR_MISMATCH", "Administrative actor ID must match the authenticated API key prefix.");
+  } else {
+    fail(403, "LIFECYCLE_ACTOR_NOT_AUTHORIZED", "This endpoint accepts principal or explicitly scoped administrator events only.");
+  }
+  const now = Date.now();
+  if (Date.parse(event.occurred_at) > now + 30000) fail(422, "EVENT_FROM_FUTURE", "Lifecycle event occurred_at cannot be in the future.");
+  if (Date.parse(event.effective_at) < Date.parse(stored.record.issued_at)) fail(422, "EVENT_PREDATES_DPR", "Lifecycle event cannot predate the DPR issuance.");
+  const previous = await getLifecycle(env, actor.organization_id, recordId);
+  if (previous.some(item => item.event_id === event.event_id)) fail(409, "DUPLICATE_LIFECYCLE_EVENT", "Lifecycle event ID already exists.");
+  if (previous.some(item => item.event_type === "CORRECTION_RECORDED" || event.event_type === "CORRECTION_RECORDED")) fail(409, "CORRECTION_WORKFLOW_REQUIRED", "Correction events require a supersession workflow and are not accepted by this endpoint.");
+  const latestEffective = previous.reduce((max,item) => Math.max(max,Date.parse(item.effective_at)), Date.parse(stored.record.issued_at));
+  if (Date.parse(event.effective_at) < latestEffective) fail(409, "BACKDATED_LIFECYCLE_EVENT", "Backdated lifecycle events require a governed correction workflow.");
+  let state = "pending";
+  for (const item of previous) {
+    if (item.event_type === "ACTIVATED" && state === "pending") state = "active";
+    else if (item.event_type === "SUSPENDED" && state === "active") state = "suspended";
+    else if (item.event_type === "SUSPENSION_LIFTED" && state === "suspended") state = "active";
+    else if (item.event_type === "REVOKED") state = "revoked";
+    else if (item.event_type === "EXPIRY_OBSERVED") state = "expired";
+  }
+  const transitions = { ACTIVATED: ["pending"], SUSPENDED: ["active"], SUSPENSION_LIFTED: ["suspended"], REVOKED: ["active","suspended"], EXPIRY_OBSERVED: ["active","suspended"] };
+  if (!transitions[event.event_type]?.includes(state)) fail(409, "INVALID_LIFECYCLE_TRANSITION", "Event is not valid from lifecycle state " + state + ".");
+  const digest = await digestCanonicalValue(event);
+  const createdAt = isoNow();
+  await env.DB.prepare("INSERT INTO trajectory_lifecycle_events (event_id, organization_id, delegation_record_id, event_type, occurred_at, effective_at, actor_id, actor_type, authority_reference, reason_code, evidence_references_json, event_digest, event_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
+    event.event_id,actor.organization_id,recordId,event.event_type,event.occurred_at,event.effective_at,event.actor.actor_id,event.actor.actor_type,event.authority_reference,event.reason_code,JSON.stringify(event.evidence_references),digest,JSON.stringify(event),createdAt
+  ).run();
+  return response({ record_id:recordId, event_id:event.event_id, event_type:event.event_type, event_digest:digest, created_at:createdAt },201);
+}
+
+export async function authorizeTrajectoryAction(request, env) {
+  const actor = await auth(request, env, "trajectory:authorize");
+  const body = await json(request);
+  const recordId = body.delegation_record_id;
+  if (typeof recordId !== "string" || !recordId) fail(422, "DPR_ID_REQUIRED", "delegation_record_id is required.");
+  const stored = await getRecord(env, actor.organization_id, recordId);
+  if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
+  const chain = await getChain(env, actor.organization_id, stored.record);
+  const records = [stored.record, ...chain.ancestors];
+  const events = await getEventsForChain(env, actor.organization_id, records);
+  const statuses = {};
+  for (const item of records) statuses[item.record_id] = await getAuthorityStatus(env, actor.organization_id, item.record_id);
+  const policy = body.policy;
+  if (!policy || typeof policy.policy_id !== "string" || !policy.policy_id || typeof policy.policy_version !== "string" || !policy.policy_version) fail(422, "POLICY_ID_REQUIRED", "A policy_id and policy_version are required for traceable evaluation.");
+  const decisionId = randomId("tg_decision");
+  const evaluated = await evaluateTrajectoryAuthorization({
+    record:stored.record,
+    ancestors:chain.ancestors,
+    lifecycleEvents:events,
+    authorityValidationStatuses:statuses,
+    action:body.action,
+    contextConstraintResults:body.context_constraint_results ?? {},
+    confirmation:body.confirmation ?? null,
+    policy,
+    now:isoNow(),
+    decisionId
+  });
+  const decision = evaluated.decision;
+  const createdAt = isoNow();
+  await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
+    decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(decision),createdAt
+  ).run();
+  return response({
+    decision,
+    request_digest:evaluated.request_digest,
+    permit_issuance_eligible:evaluated.permit_issuance_eligible,
+    execution_authority:"NOT_ISSUED",
+    execution_boundary:"This decision is an evaluation record only. No execution token is issued and no external action may be performed on its basis."
+  },201);
+}
+
+export async function getDelegation(request, env, recordId) {
+  const actor = await auth(request, env, "trajectory:dprs:read");
+  const stored = await getRecord(env, actor.organization_id, recordId);
+  if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
+  const events = await getLifecycle(env, actor.organization_id, recordId);
+  const authority = await getAuthorityStatus(env, actor.organization_id, recordId);
+  return response({ record:stored.record, record_digest:(await digestCanonicalValue(stored.record)), authority_validation:authority ?? "pending", lifecycle_events:events });
+}
