@@ -68,17 +68,18 @@ class MemoryD1 {
   }
 }
 async function setup() {
-  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate" };
+  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate", evaluatorUnbound:"key-evaluate-unbound" };
   const scopes = {
     submitter:["trajectory:dprs:write","trajectory:dprs:read","trajectory:authority:validate"],
     validator:["trajectory:authority:validate"],
     admin:["trajectory:lifecycle:write","trajectory:lifecycle:admin"],
-    evaluator:["trajectory:authorize"]
+    evaluator:["trajectory:authorize"],
+    evaluatorUnbound:["trajectory:authorize"]
   };
   const db = new MemoryD1();
   for (const [name,token] of Object.entries(tokens)) {
     const hash = await sha256Text(token);
-    db.apiKeys.set(hash,{key_hash:hash,key_prefix:"prefix-"+name,organization_id:"org-test",scopes_json:JSON.stringify(scopes[name]),status:"active"});
+    db.apiKeys.set(hash,{key_hash:hash,key_prefix:"prefix-"+name,organization_id:"org-test",scopes_json:JSON.stringify(scopes[name]),status:"active",subject_id:name==="evaluator"?"agent-demo-policy-assistant":null,subject_type:name==="evaluator"?"delegate":null});
   }
   const env = { DB:db, ALLOWED_ORIGINS:"https://demo.example" };
   const req = (token,body,origin="https://demo.example") => new Request("https://api.example/v1/trajectory", {method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",origin},body:JSON.stringify(body)});
@@ -163,6 +164,18 @@ test("lifecycle events cannot impersonate a principal without identity binding",
   const result = await invoke(appendDelegationLifecycleEvent,req(tokens.admin,event),env,record.record_id);
   assert.equal(result.status,403);
   assert.equal((await readJson(result)).error.code,"LIFECYCLE_ACTOR_NOT_AUTHORIZED");
+});
+
+test("organization-level credentials cannot impersonate a delegated agent", async () => {
+  const {env,tokens,req,record} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  const result = await invoke(authorizeTrajectoryAction,req(tokens.evaluatorUnbound,{
+    delegation_record_id:record.record_id,
+    action:{action_id:"action-1",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{}},
+    policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
+  }),env);
+  assert.equal(result.status,403);
+  assert.equal((await readJson(result)).error.code,"DELEGATE_IDENTITY_NOT_BOUND");
 });
 
 test("authorization is indeterminate until independent authority attestation exists", async () => {
