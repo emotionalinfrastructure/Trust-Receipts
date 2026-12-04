@@ -313,7 +313,7 @@ export async function authorizeTrajectoryAction(request, env) {
     decision,
     request_digest:evaluated.request_digest,
     permit_issuance_eligible:evaluated.permit_issuance_eligible,
-    execution_authority:token ? "ISSUED" : "NOT_ISSUED",
+    execution_authority:token ? "ISSUED_UNCLAIMED" : "NOT_ISSUED",
     execution_permit:token,
     permit_id:decision.permit?.permit_id ?? null,
     confirmation_required:decision.decision === "REQUIRE_CONFIRMATION",
