@@ -200,6 +200,8 @@ export async function authorizeTrajectoryAction(request, env) {
   const action = body.action ?? {};
   const requestDigest = await digestCanonicalValue({
     delegation_record_id:recordId,
+    policy_id:policy.policy_id,
+    policy_version:policy.policy_version,
     delegate_id:action.delegate_id ?? null,
     action_id:action.action_id ?? null,
     action_type:action.action_type ?? null,
