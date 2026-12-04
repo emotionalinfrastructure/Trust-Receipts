@@ -391,7 +391,7 @@ The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not be
 
 ## 2026-12-04 — verified local-D1 integration and concurrent claim
 
-GitHub Actions workflow [47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) passed 63 Node tests, clean local application of all D1 migrations through 0008, authenticated Worker integration against D1, API-key creation/inventory/revocation, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409. It also verifies duplicate authorization for the same canonical action digest returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
+GitHub Actions workflow [47433595990](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433595990) passed 63 Node tests, clean local application of all D1 migrations through 0008, authenticated Worker integration against D1, API-key creation/inventory/revocation, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409. It also verifies duplicate authorization for the same canonical action digest returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
 
 Candidate workflow [47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373) also passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12. This evidence applies to the candidate branch and local D1 only. No production database migration, production Worker deployment, provider execution, or provider outcome verification is claimed.
 
@@ -400,7 +400,7 @@ Candidate workflow [47432070373](https://github.com/emotionalinfrastructure/Trus
 
 **Current status:** 54 proposed normative requirements registered; 62 adversarial scenarios catalogued; 63 Node service tests passed; authenticated Worker/local-D1 integration passed; production deployment and independent conformance remain outstanding.
 
-Operational-service workflow [47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) completed successfully on commit `0db1dd6be765c1f8324684ecab23feec85c1fcf3`. It passed:
+Operational-service workflow [47433595990](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433595990) completed successfully on commit `d03dce46c2bc10fb8c0999742a63c9c814403b39`. It passed:
 - 63/63 Node service tests;
 - candidate configuration and OpenAPI validation;
 - clean-local application of D1 migrations 0001–0008;
@@ -413,7 +413,7 @@ Operational-service workflow [47433082138](https://github.com/emotionalinfrastru
 - CI upload of machine-readable D1 integration and sales demonstration reports;
 - Wrangler Worker dry-run bundling.
 
-The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-d71a161dce24ea428304448a2fd192734b4b5260` (artifact ID `15894535677`; SHA-256 `64405ffbf48cfed1be2bdd5de5eb1d3187478ae59bfd016c6b375890a1741cf7`). Its D1 report records claim statuses `[201, 409]` and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
+The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-790574904dd8f0c81f20a0c479acdad0dfe9a305` (artifact ID `15894250492`; SHA-256 `99bab314e0172d682d7abbf58418f118036c99db1c203e43f30c3170c386c24f`). Its D1 report records claim statuses `[201, 409]` and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
 
 The Python reference workflow [47431454385](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454385) passed on Python 3.10 and Python 3.12 for the candidate schema, fixture, unit-test, conformance-vector, example-receipt, and release-verification steps. No Python reference implementation changes followed that run.
 
