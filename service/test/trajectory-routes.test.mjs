@@ -1,0 +1,169 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createDelegation, validateDelegationAuthority, appendDelegationLifecycleEvent, authorizeTrajectoryAction } from "../src/trajectory-routes.mjs";
+import { sha256Text } from "../src/crypto.mjs";
+import { digestCanonicalValue } from "../src/canonical.mjs";
+import { readFile } from "node:fs/promises";
+
+const demo = JSON.parse(await readFile(new URL("../examples/trajectory-sales-demo.json", import.meta.url), "utf8"));
+
+class MemoryD1 {
+  constructor(keys) {
+    this.keys = new Map();
+    this.dprs = new Map();
+    this.authority = [];
+    this.lifecycle = [];
+    this.decisions = [];
+    this.apiKeys = new Map();
+    this.seed = keys;
+  }
+  prepare(sql) {
+    const db = this;
+    let values = [];
+    const statement = {
+      bind(...args) { values = args; return statement; },
+      async first() {
+        if (sql.includes("FROM api_keys WHERE key_hash")) return db.apiKeys.get(values[0]) ?? null;
+        if (sql.includes("FROM trajectory_dprs")) {
+          const row = db.dprs.get(values[1]);
+          return row && row.organization_id === values[0] ? row : null;
+        }
+        if (sql.includes("FROM trajectory_authority_validation_events") && sql.includes("outcome")) {
+          return db.authority.filter(x => x.organization_id === values[0] && x.delegation_record_id === values[1]).sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at))[0] ?? null;
+        }
+        if (sql.includes("FROM trajectory_authority_validation_events")) {
+          return db.authority.find(x => x.organization_id === values[0] && x.delegation_record_id === values[1]) ?? null;
+        }
+        return null;
+      },
+      async all() {
+        if (sql.includes("FROM trajectory_lifecycle_events")) {
+          return { results: db.lifecycle.filter(x => x.organization_id === values[0] && x.delegation_record_id === values[1]).sort((a,b)=>a.effective_at.localeCompare(b.effective_at)||a.occurred_at.localeCompare(b.occurred_at)||a.event_id.localeCompare(b.event_id)).map(x=>({event_json:x.event_json})) };
+        }
+        return { results: [] };
+      },
+      async run() {
+        if (sql.includes("INSERT INTO trajectory_dprs")) {
+          const [record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,authority_validation_status,issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at] = values;
+          if (db.dprs.has(record_id)) throw new Error("UNIQUE constraint failed: trajectory_dprs.record_id");
+          db.dprs.set(record_id,{record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,authority_validation_status,issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at});
+        } else if (sql.includes("INSERT INTO trajectory_authority_validation_events")) {
+          const [event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json] = values;
+          db.authority.push({event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json});
+        } else if (sql.includes("INSERT INTO trajectory_lifecycle_events")) {
+          const [event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at] = values;
+          db.lifecycle.push({event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at});
+        } else if (sql.includes("INSERT INTO trajectory_authorization_decisions")) {
+          const [decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at] = values;
+          db.decisions.push({decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at});
+        }
+        return { meta: { changes: 1 } };
+      }
+    };
+    return statement;
+  }
+}
+async function setup() {
+  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate" };
+  const scopes = {
+    submitter:["trajectory:dprs:write","trajectory:dprs:read"],
+    validator:["trajectory:authority:validate"],
+    admin:["trajectory:lifecycle:write","trajectory:lifecycle:admin"],
+    evaluator:["trajectory:authorize"]
+  };
+  const db = new MemoryD1();
+  for (const [name,token] of Object.entries(tokens)) {
+    const hash = await sha256Text(token);
+    db.apiKeys.set(hash,{key_hash:hash,key_prefix:"prefix-"+name,organization_id:"org-test",scopes_json:JSON.stringify(scopes[name]),status:"active"});
+  }
+  const env = { DB:db, ALLOWED_ORIGINS:"https://demo.example" };
+  const req = (token,body,origin="https://demo.example") => new Request("https://api.example/v1/trajectory", {method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",origin},body:JSON.stringify(body)});
+  const record = structuredClone(demo.delegation);
+  record.issued_at = "2020-01-01T00:00:00.000Z";
+  record.temporal = {effective_at:"2020-01-01T00:00:00.000Z",expires_at:null};
+  record.authority_source.validation_status = "pending";
+  return {db,env,tokens,req,record};
+}
+async function readJson(response) { return response.json(); }
+
+test("DPR intake, independent authority attestation, lifecycle activation, and authorization persist end-to-end", async () => {
+  const {db,env,tokens,req,record} = await setup();
+  const created = await createDelegation(req(tokens.submitter,{record}),env);
+  assert.equal(created.status,201);
+  assert.equal(db.dprs.size,1);
+
+  const attested = await validateDelegationAuthority(req(tokens.validator,{outcome:"validated",evidence_reference:"evidence:authority-review",validation_basis:"Reviewed governing policy and signer authority."}),env,record.record_id);
+  assert.equal(attested.status,201);
+  assert.equal(db.authority.length,1);
+
+  const lifecycle = {
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"event-activation-1",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,
+    occurred_at:"2020-01-01T00:00:00.000Z",effective_at:"2020-01-01T00:00:00.000Z",
+    actor:{actor_id:"prefix-admin",actor_type:"authorized_administrator"},
+    authority_reference:"authority:admin-authorization",reason_code:"DPR_ACTIVATED",
+    evidence_references:["evidence:activation"]
+  };
+  const activated = await appendDelegationLifecycleEvent(req(tokens.admin,lifecycle),env,record.record_id);
+  assert.equal(activated.status,201);
+  assert.equal(db.lifecycle.length,1);
+
+  const action = {
+    action_id:"action-1",action_type:"record.prepare",target:"knowledge-base:policy-drafts",
+    recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",
+    parameters:{format:"draft-summary"}
+  };
+  const digest = await digestCanonicalValue({
+    delegation_record_id:record.record_id,action_id:action.action_id,action_type:action.action_type,
+    target:action.target,recipient:action.recipient,purpose_code:action.purpose_code,
+    consequence_class:action.consequence_class,parameters:action.parameters
+  });
+  const evaluated = await authorizeTrajectoryAction(req(tokens.evaluator,{
+    delegation_record_id:record.record_id,action,
+    policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"},
+    confirmation:{status:"confirmed",action_digest:digest,recipient:action.recipient,confirmation_reference:"confirmation:1",confirmed_at:"2020-01-01T00:00:00.000Z"}
+  }),env);
+  const body = await readJson(evaluated);
+  assert.equal(evaluated.status,201);
+  assert.equal(body.decision.decision,"ALLOW");
+  assert.equal(body.execution_authority,"NOT_ISSUED");
+  assert.equal(db.decisions.length,1);
+  assert.equal(db.decisions[0].decision,"ALLOW");
+});
+
+test("DPR submitter cannot validate their own authority", async () => {
+  const {env,tokens,req,record} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  const result = await validateDelegationAuthority(req(tokens.submitter,{outcome:"validated",evidence_reference:"evidence:x",validation_basis:"self attestation"}),env,record.record_id);
+  assert.equal(result.status,403);
+  assert.equal((await readJson(result)).error.code,"INSUFFICIENT_SCOPE");
+});
+
+test("lifecycle events cannot impersonate a principal without identity binding", async () => {
+  const {env,tokens,req,record} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  const event = {
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"event-1",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,
+    occurred_at:"2020-01-01T00:00:00.000Z",effective_at:"2020-01-01T00:00:00.000Z",
+    actor:{actor_id:record.principal.principal_id,actor_type:"principal"},
+    authority_reference:"authority:principal",reason_code:"DPR_ACTIVATED",
+    evidence_references:["evidence:activation"]
+  };
+  const result = await appendDelegationLifecycleEvent(req(tokens.admin,event),env,record.record_id);
+  assert.equal(result.status,403);
+  assert.equal((await readJson(result)).error.code,"LIFECYCLE_ACTOR_NOT_AUTHORIZED");
+});
+
+test("authorization is indeterminate until independent authority attestation exists", async () => {
+  const {env,tokens,req,record,db} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  const result = await authorizeTrajectoryAction(req(tokens.evaluator,{
+    delegation_record_id:record.record_id,
+    action:{action_id:"action-1",action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{}},
+    policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
+  }),env);
+  const body = await readJson(result);
+  assert.equal(body.decision.decision,"INDETERMINATE");
+  assert.equal(db.decisions.length,1);
+});
