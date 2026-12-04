@@ -8,6 +8,11 @@ on:
         required: true
         default: true
         type: boolean
+      configure_bootstrap_secret:
+        description: "Upload BOOTSTRAP_ADMIN_TOKEN for initial key provisioning only"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -67,6 +72,7 @@ jobs:
       ISSUER_PRIVATE_KEY_PKCS8_BASE64: ${{ secrets.ISSUER_PRIVATE_KEY_PKCS8_BASE64 }}
       ISSUER_PUBLIC_KEY_SPKI_BASE64: ${{ secrets.ISSUER_PUBLIC_KEY_SPKI_BASE64 }}
       BOOTSTRAP_ADMIN_TOKEN: ${{ secrets.BOOTSTRAP_ADMIN_TOKEN }}
+      CONFIGURE_BOOTSTRAP_SECRET: ${{ inputs.configure_bootstrap_secret }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -85,9 +91,11 @@ jobs:
           [ -n "${CLOUDFLARE_API_TOKEN}" ] || missing+=("secret CLOUDFLARE_API_TOKEN")
           [ -n "${ISSUER_PRIVATE_KEY_PKCS8_BASE64}" ] || missing+=("secret ISSUER_PRIVATE_KEY_PKCS8_BASE64")
           [ -n "${ISSUER_PUBLIC_KEY_SPKI_BASE64}" ] || missing+=("secret ISSUER_PUBLIC_KEY_SPKI_BASE64")
-          [ -n "${BOOTSTRAP_ADMIN_TOKEN}" ] || missing+=("secret BOOTSTRAP_ADMIN_TOKEN")
           [ -n "${TRUST_RECEIPT_BASE_URL}" ] || missing+=("variable TRUST_RECEIPT_BASE_URL")
           [ -n "${TRUST_RECEIPT_SMOKE_ORIGIN}" ] || missing+=("variable TRUST_RECEIPT_SMOKE_ORIGIN")
+          if [ "${CONFIGURE_BOOTSTRAP_SECRET}" = "true" ] && [ -z "${BOOTSTRAP_ADMIN_TOKEN}" ]; then
+            missing+=("secret BOOTSTRAP_ADMIN_TOKEN (required only when configure_bootstrap_secret=true)")
+          fi
           if [ "${#missing[@]}" -ne 0 ]; then
             echo "::error::Deployment blocked: configure the following in repository or 'production' environment settings:"
             printf '::error::  - %s\n' "${missing[@]}"
@@ -146,13 +154,17 @@ jobs:
         if: ${{ inputs.apply_migrations }}
         run: npm run db:migrate:remote
 
-      - name: Configure Worker issuer and bootstrap secrets
+      - name: Configure Worker issuer secrets
         run: |
           set -euo pipefail
           printf '%s' "${ISSUER_PRIVATE_KEY_PKCS8_BASE64}" | npx --yes wrangler@${WRANGLER_VERSION} secret put ISSUER_PRIVATE_KEY_PKCS8_BASE64 --config wrangler.toml
           printf '%s' "${ISSUER_PUBLIC_KEY_SPKI_BASE64}" | npx --yes wrangler@${WRANGLER_VERSION} secret put ISSUER_PUBLIC_KEY_SPKI_BASE64 --config wrangler.toml
-          printf '%s' "${BOOTSTRAP_ADMIN_TOKEN}" | npx --yes wrangler@${WRANGLER_VERSION} secret put BOOTSTRAP_ADMIN_TOKEN --config wrangler.toml
 
+      - name: Configure initial bootstrap secret (optional)
+        if: ${{ inputs.configure_bootstrap_secret }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${BOOTSTRAP_ADMIN_TOKEN}" | npx --yes wrangler@${WRANGLER_VERSION} secret put BOOTSTRAP_ADMIN_TOKEN --config wrangler.toml
       - name: Deploy Worker
         run: npm run deploy
 
