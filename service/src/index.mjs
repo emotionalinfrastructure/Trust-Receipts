@@ -422,10 +422,19 @@ async function handleRevokeApiKey(request, env, keyPrefix) {
   if (!keyPrefix || keyPrefix.length > 32) throw new HttpError(422,"INVALID_API_KEY_PREFIX","API key prefix is invalid.");
   if (keyPrefix === auth.key_prefix) throw new HttpError(409,"CANNOT_REVOKE_CURRENT_KEY","The credential used for this request cannot revoke itself.");
   const target = await env.DB.prepare(
-    "SELECT key_prefix, status, label FROM api_keys WHERE organization_id = ? AND key_prefix = ?"
+    "SELECT key_prefix, status, label, scopes_json FROM api_keys WHERE organization_id = ? AND key_prefix = ?"
   ).bind(auth.organization_id,keyPrefix).first();
   if (!target) throw new HttpError(404,"API_KEY_NOT_FOUND","The API key does not exist in this organization.");
   if (target.status !== "active") throw new HttpError(409,"API_KEY_NOT_ACTIVE","Only an active API key can be revoked.");
+  if (parseScopes(target.scopes_json).includes("admin:keys:write")) {
+    const activeRows = await env.DB.prepare(
+      "SELECT scopes_json FROM api_keys WHERE organization_id = ? AND status = 'active'"
+    ).bind(auth.organization_id).all();
+    const activeAdminCount = (activeRows.results ?? []).filter(row=>parseScopes(row.scopes_json).includes("admin:keys:write")).length;
+    if (activeAdminCount <= 1) {
+      throw new HttpError(409,"LAST_ADMIN_KEY","The final active API key with admin:keys:write cannot be revoked.");
+    }
+  }
   const revokedAt = nowIso();
   const audit = {
     event_id:randomId("audit"),
