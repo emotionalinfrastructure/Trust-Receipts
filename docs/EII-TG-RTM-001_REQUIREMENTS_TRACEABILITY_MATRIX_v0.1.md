@@ -367,3 +367,22 @@ The 62 adversarial scenario inventory remains NOT_EXECUTED. The route tests cove
 - Replay and digest mismatch are rejected. A delegation revoked between issuance and claim causes the unclaimed permit to transition to REVOKED.
 - Route tests exercise Worker dispatch for confirmation and permit claim. The clean-local migration workflow includes the identity/confirmation/consumption schema.
 - Provider invocation and outcome reconciliation remain out of scope for this increment. The claim response explicitly reports `provider_execution: NOT_PERFORMED`.
+
+
+## 2026-12-04 — principal confirmation and permit workflow
+
+Additional authenticated runtime work:
+- Principal-bound confirmation endpoint requiring a key subject matching the DPR principal.
+- Confirmation is tied to the pending REQUIRE_CONFIRMATION decision, exact action digest, and recipient.
+- Confirmation event consumption is recorded append-only and constrained to one use.
+- Authorization issues a short-lived opaque token only for ALLOW; only the token hash is persisted.
+- Permit claim reloads current DPR ancestry, authority attestations, lifecycle history, action snapshot, and the exact consumed confirmation event before an atomic one-use state transition.
+- Permit claim explicitly does not call the external provider. Provider submission and outcome remain outside this service.
+
+Latest verified CI on commit `9b7fde08709995d5b7a793a669767f5aabba2719`:
+- Operational-service workflow [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758): passed.
+- Candidate-implementation workflow [47428725820](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725820): passed.
+- 51/51 Node tests passed.
+- Configuration validation, OpenAPI validation, clean local D1 migration application, synthetic sales demo, and Wrangler dry-run bundle passed.
+
+The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not been deployed to production D1 or a production Worker. Lifecycle mutation and permit claim are not yet serialized through a shared lifecycle version/head; a true concurrent revocation-versus-claim race remains untested and is a release blocker.
