@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS trajectory_human_confirmation_events (
 CREATE INDEX IF NOT EXISTS idx_trajectory_confirmation_action
   ON trajectory_human_confirmation_events (organization_id, delegation_record_id, action_digest);
 
+-- Link a persisted authorization decision to the single confirmation event
+-- used to authorize that decision. The value is written at decision creation.
+ALTER TABLE trajectory_authorization_decisions
+  ADD COLUMN confirmation_event_id TEXT REFERENCES trajectory_human_confirmation_events (event_id);
+
 CREATE TRIGGER IF NOT EXISTS trg_trajectory_confirmations_no_update
 BEFORE UPDATE ON trajectory_human_confirmation_events
 BEGIN
