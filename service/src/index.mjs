@@ -40,6 +40,7 @@ const ADDITIONAL_SCOPES = [
   "trajectory:lifecycle:write",
   "trajectory:lifecycle:admin",
   "trajectory:authorize",
+  "trajectory:permits:claim",
 ];
 const ALLOWED_SCOPES = [...DEFAULT_SCOPES, ...ADDITIONAL_SCOPES];
 
