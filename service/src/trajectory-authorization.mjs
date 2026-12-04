@@ -131,8 +131,35 @@ function validateParentChain(record, ancestors, events, nowMs) {
         childParent.delegation_depth > parent.subdelegation.max_depth) {
       return { state: "deny", code: "PARENT_SUBDELEGATION_NOT_PERMITTED" };
     }
+    const permittedTypes = parent.subdelegation.permitted_delegate_types ?? [];
+    if (permittedTypes.length > 0 && !permittedTypes.includes(child.delegate?.delegate_type)) {
+      return { state: "deny", code: "CHILD_DELEGATE_TYPE_NOT_PERMITTED" };
+    }
     if (!scopeIsSubset(child.scope ?? {}, parent.scope ?? {})) {
       return { state: "deny", code: "CHILD_SCOPE_EXCEEDS_PARENT" };
+    }
+    if (child.purpose?.purpose_code !== parent.purpose?.purpose_code) {
+      return { state: "deny", code: "CHILD_PURPOSE_EXCEEDS_PARENT" };
+    }
+    const childEffective = parseTime(child.temporal?.effective_at);
+    const parentEffective = parseTime(parent.temporal?.effective_at);
+    const childExpiry = parseTime(child.temporal?.expires_at);
+    const parentExpiry = parseTime(parent.temporal?.expires_at);
+    if (childEffective === null || parentEffective === null || childEffective < parentEffective ||
+        (parentExpiry !== null && (childExpiry === null || childExpiry > parentExpiry))) {
+      return { state: "deny", code: "CHILD_TEMPORAL_SCOPE_EXCEEDS_PARENT" };
+    }
+    if (parent.constraints?.human_confirmation_required === true &&
+        child.constraints?.human_confirmation_required !== true) {
+      return { state: "deny", code: "CHILD_CONFIRMATION_REQUIREMENT_WEAKENED" };
+    }
+    if (parent.constraints?.data_reuse_allowed === false &&
+        child.constraints?.data_reuse_allowed !== false) {
+      return { state: "deny", code: "CHILD_DATA_REUSE_RESTRICTION_WEAKENED" };
+    }
+    if (parent.constraints?.onward_disclosure_allowed === false &&
+        child.constraints?.onward_disclosure_allowed !== false) {
+      return { state: "deny", code: "CHILD_DISCLOSURE_RESTRICTION_WEAKENED" };
     }
     child = parent;
   }
