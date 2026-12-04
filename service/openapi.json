@@ -878,6 +878,82 @@
           }
         }
       }
+    },
+    "/v1/trajectory/decisions/{decision_id}/confirm": {
+      "post": {
+        "operationId": "confirmTrajectoryDecision",
+        "summary": "Record principal-bound human confirmation",
+        "description": "Requires trajectory:confirm and an API key whose subject_type and subject_id match the DPR principal. The confirmation timestamp is server-generated and bound to the exact action digest and recipient. Caller-supplied confirmation objects are not trusted.",
+        "security": [
+          {
+            "apiKeyBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "decision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "confirmation_reference"
+                ],
+                "properties": {
+                  "confirmation_reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Append-only principal confirmation attestation recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Credential is not bound to the DPR principal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -992,7 +1068,8 @@
                 "trajectory:lifecycle:admin",
                 "trajectory:authorize",
                 "admin:*",
-                "trajectory:permits:claim"
+                "trajectory:permits:claim",
+                "trajectory:confirm"
               ]
             }
           },
