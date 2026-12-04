@@ -381,8 +381,12 @@ export async function authorizeTrajectoryAction(request, env) {
   try {
     await env.DB.batch(statements);
   } catch (error) {
-    if (confirmationEventId && String(error?.message ?? "").includes("UNIQUE constraint failed")) {
+    const message = String(error?.message ?? "");
+    if (confirmationEventId && message.includes("trajectory_authorization_decisions.confirmation_event_id")) {
       fail(409, "CONFIRMATION_ALREADY_CONSUMED", "This principal confirmation has already been used for an authorization decision.");
+    }
+    if (message.includes("trajectory_permits.organization_id") && message.includes("trajectory_permits.request_digest")) {
+      fail(409, "ACTION_PERMIT_ALREADY_ISSUED", "A permit for this exact action digest is already issued or has been claimed. Use a new action ID for a distinct operation.");
     }
     throw error;
   }
