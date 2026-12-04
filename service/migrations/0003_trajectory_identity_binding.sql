@@ -52,3 +52,30 @@ BEFORE DELETE ON trajectory_human_confirmation_events
 BEGIN
   SELECT RAISE(ABORT, 'trajectory human confirmation events are append-only');
 END;
+
+-- A human confirmation authorizes one exact action digest once. Consumption is
+-- append-only and committed in the same D1 batch as permit issuance.
+CREATE TABLE IF NOT EXISTS trajectory_confirmation_consumption_events (
+  event_id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL,
+  confirmation_event_id TEXT NOT NULL UNIQUE,
+  decision_id TEXT NOT NULL,
+  permit_id TEXT NOT NULL UNIQUE,
+  consumed_at TEXT NOT NULL,
+  event_json TEXT NOT NULL,
+  FOREIGN KEY (confirmation_event_id) REFERENCES trajectory_human_confirmation_events (event_id),
+  FOREIGN KEY (decision_id) REFERENCES trajectory_authorization_decisions (decision_id),
+  FOREIGN KEY (permit_id) REFERENCES trajectory_permits (permit_id)
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_confirmation_consumption_no_update
+BEFORE UPDATE ON trajectory_confirmation_consumption_events
+BEGIN
+  SELECT RAISE(ABORT, 'trajectory confirmation consumption events are append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_confirmation_consumption_no_delete
+BEFORE DELETE ON trajectory_confirmation_consumption_events
+BEGIN
+  SELECT RAISE(ABORT, 'trajectory confirmation consumption events are append-only');
+END;
