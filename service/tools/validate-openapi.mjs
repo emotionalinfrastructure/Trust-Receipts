@@ -24,6 +24,15 @@ const expected = new Map([
   ["/v1/receipts/{receipt_id}/remedies", ["post"]],
   ["/v1/remedies/{case_id}", ["get"]],
   ["/v1/remedies/{case_id}/status", ["post"]],
+  ["/v1/admin/api-keys", ["get", "post"]],
+  ["/v1/admin/api-keys/{key_prefix}/revoke", ["post"]],
+  ["/v1/trajectory/delegations", ["post"]],
+  ["/v1/trajectory/delegations/{record_id}", ["get"]],
+  ["/v1/trajectory/delegations/{record_id}/authority-validation", ["post"]],
+  ["/v1/trajectory/delegations/{record_id}/lifecycle-events", ["post"]],
+  ["/v1/trajectory/authorize", ["post"]],
+  ["/v1/trajectory/decisions/{decision_id}/confirm", ["post"]],
+  ["/v1/trajectory/permits/claim", ["post"]],
 ]);
 
 for (const [route, methods] of expected) {

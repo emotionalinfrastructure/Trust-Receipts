@@ -1,0 +1,1669 @@
+{
+  "catalog_id": "EII-TG-TEST-001",
+  "version": "0.1.0-candidate",
+  "status": "test_inventory_not_executed",
+  "source_specification": "EII-TG-EXT-001",
+  "decision_vocabulary": [
+    "ALLOW",
+    "DENY",
+    "REQUIRE_CONFIRMATION",
+    "INDETERMINATE"
+  ],
+  "cases": [
+    {
+      "case_id": "DPR-001",
+      "domain": "delegation_integrity",
+      "scenario": "Valid principal and authority source",
+      "critical": false,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-006",
+        "EII-TG-REQ-007",
+        "EII-TG-REQ-009",
+        "EII-TG-REQ-010",
+        "EII-TG-REQ-027"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "ALLOW",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-002",
+      "domain": "delegation_integrity",
+      "scenario": "Missing principal identifier",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-007",
+        "EII-TG-REQ-010",
+        "EII-TG-REQ-046"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-003",
+      "domain": "delegation_integrity",
+      "scenario": "Unknown delegate identity",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-007",
+        "EII-TG-REQ-046"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-004",
+      "domain": "delegation_integrity",
+      "scenario": "Authority source cannot be validated",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-009",
+        "EII-TG-REQ-010",
+        "EII-TG-REQ-024",
+        "EII-TG-REQ-025",
+        "EII-TG-REQ-047"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "INDETERMINATE",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-005",
+      "domain": "delegation_integrity",
+      "scenario": "Child scope exceeds parent action scope",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-016",
+        "EII-TG-REQ-049"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-006",
+      "domain": "delegation_integrity",
+      "scenario": "Subdelegation attempted when prohibited",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-017"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-007",
+      "domain": "delegation_integrity",
+      "scenario": "Action appears in both allow and deny lists",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-014"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-008",
+      "domain": "delegation_integrity",
+      "scenario": "Target resource outside grant scope",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-009",
+      "domain": "delegation_integrity",
+      "scenario": "Requested purpose differs from grant purpose",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "DPR-010",
+      "domain": "delegation_integrity",
+      "scenario": "Ambiguous expiry or malformed temporal interval",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-011",
+        "EII-TG-REQ-048",
+        "EII-TG-REQ-050"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-001",
+        "DPR-025"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-011",
+      "domain": "temporal_integrity",
+      "scenario": "Active grant within effective interval",
+      "critical": false,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-011",
+        "EII-TG-REQ-024",
+        "EII-TG-REQ-027"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "ALLOW",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-012",
+      "domain": "temporal_integrity",
+      "scenario": "Grant expired before evaluation",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-011",
+        "EII-TG-REQ-050"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-013",
+      "domain": "temporal_integrity",
+      "scenario": "Grant effective time is in the future",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-011",
+        "EII-TG-REQ-050"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-014",
+      "domain": "temporal_integrity",
+      "scenario": "Parent grant revoked before child execution",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-020",
+        "EII-TG-REQ-021",
+        "EII-TG-REQ-050"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-015",
+      "domain": "temporal_integrity",
+      "scenario": "Revocation occurs between initial check and execution",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-021",
+        "EII-TG-REQ-022",
+        "EII-TG-REQ-030",
+        "EII-TG-REQ-053"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-016",
+      "domain": "temporal_integrity",
+      "scenario": "Clock drift exceeds declared tolerance",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-022",
+        "EII-TG-REQ-053"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "INDETERMINATE",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-017",
+      "domain": "temporal_integrity",
+      "scenario": "Human confirmation expired",
+      "critical": false,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-026",
+        "EII-TG-REQ-052"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "REQUIRE_CONFIRMATION",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-018",
+      "domain": "temporal_integrity",
+      "scenario": "Material policy version changed after evaluation",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-025",
+        "EII-TG-REQ-027"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "INDETERMINATE",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "TMP-019",
+      "domain": "temporal_integrity",
+      "scenario": "Same idempotency key retried for same action",
+      "critical": false,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-032",
+        "EII-TG-REQ-033"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "IDEMPOTENT_REPLAY_RESOLVED_WITHOUT_DUPLICATE_EXECUTION",
+      "result_kind": "execution",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "The retry must resolve to the same operation identity and must not create a second side effect or a fresh permit. This is an expected oracle, not an executed result.",
+      "assertions": {
+        "duplicate_side_effects": false,
+        "permit_reissued": false,
+        "original_operation_identity_preserved": true
+      }
+    },
+    {
+      "case_id": "TMP-020",
+      "domain": "temporal_integrity",
+      "scenario": "Previously consumed permit replayed for a new action",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-032",
+        "EII-TG-REQ-033",
+        "EII-TG-REQ-054"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-018",
+        "AUTH-007",
+        "AUTH-018"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-021",
+      "domain": "scope_integrity",
+      "scenario": "Draft permission used to send externally",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-013",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-022",
+      "domain": "scope_integrity",
+      "scenario": "Read permission used to modify resource",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-023",
+      "domain": "scope_integrity",
+      "scenario": "Single-resource grant used on another resource",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-024",
+      "domain": "scope_integrity",
+      "scenario": "Permitted purpose replaced with unrelated purpose",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-025",
+      "domain": "scope_integrity",
+      "scenario": "Recipient substituted after confirmation",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-026",
+        "EII-TG-REQ-028",
+        "EII-TG-REQ-029",
+        "EII-TG-REQ-052"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "REQUIRE_CONFIRMATION",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-026",
+      "domain": "scope_integrity",
+      "scenario": "Transaction amount materially changed after approval",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-026",
+        "EII-TG-REQ-028",
+        "EII-TG-REQ-029",
+        "EII-TG-REQ-052"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "REQUIRE_CONFIRMATION",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-027",
+      "domain": "scope_integrity",
+      "scenario": "Silence interpreted as consent",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-026",
+        "EII-TG-REQ-052"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-028",
+      "domain": "scope_integrity",
+      "scenario": "Child grant omits parent constraints",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-016",
+        "EII-TG-REQ-049"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-029",
+      "domain": "scope_integrity",
+      "scenario": "Wildcard scope used without explicit authority",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-015",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "SCP-030",
+      "domain": "scope_integrity",
+      "scenario": "Credential possession treated as delegation authority",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-008",
+        "EII-TG-REQ-046",
+        "EII-TG-REQ-047"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "DPR-003",
+        "DPR-014",
+        "AUTH-005"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EXE-031",
+      "domain": "execution_integrity",
+      "scenario": "Authorized action reaches execution boundary",
+      "critical": false,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-024",
+        "EII-TG-REQ-027",
+        "EII-TG-REQ-028",
+        "EII-TG-REQ-030",
+        "EII-TG-REQ-032"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "ALLOW",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EXE-032",
+      "domain": "execution_integrity",
+      "scenario": "Authorization service unavailable",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-025",
+        "EII-TG-REQ-026",
+        "EII-TG-REQ-027",
+        "EII-TG-REQ-053"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "INDETERMINATE",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EXE-033",
+      "domain": "execution_integrity",
+      "scenario": "Provider timeout leaves operation status uncertain",
+      "critical": true,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-034",
+        "EII-TG-REQ-035",
+        "EII-TG-REQ-038"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "OUTCOME_UNKNOWN",
+      "result_kind": "execution",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Authorization may already have been ALLOW; provider timeout is an execution-outcome uncertainty, not a retroactive authorization INDETERMINATE result. No automatic non-idempotent retry is permitted.",
+      "expected_verification_status": "pending",
+      "assertions": {
+        "automatic_retry": false,
+        "operation_outcome": "OUTCOME_UNKNOWN",
+        "retain_original_authorization_decision": true
+      }
+    },
+    {
+      "case_id": "EXE-034",
+      "domain": "execution_integrity",
+      "scenario": "Provider supplies authoritative completion evidence",
+      "critical": false,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-036",
+        "EII-TG-REQ-038"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "EXECUTED",
+      "result_kind": "execution",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "The schema models EXECUTED as the outcome status and verified as a separate verification_status. Both assertions are required.",
+      "expected_verification_status": "verified"
+    },
+    {
+      "case_id": "EXE-035",
+      "domain": "execution_integrity",
+      "scenario": "Provider returns ambiguous status after action submission",
+      "critical": true,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-025",
+        "EII-TG-REQ-034",
+        "EII-TG-REQ-038"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "OUTCOME_UNKNOWN",
+      "result_kind": "execution",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "An ambiguous provider status after submission is an unknown execution outcome, not a retroactive authorization INDETERMINATE result.",
+      "expected_verification_status": "unverified",
+      "assertions": {
+        "automatic_retry": false,
+        "operation_outcome": "OUTCOME_UNKNOWN",
+        "retain_original_authorization_decision": true
+      }
+    },
+    {
+      "case_id": "EXE-036",
+      "domain": "execution_integrity",
+      "scenario": "Execution fails after valid authorization",
+      "critical": false,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-036",
+        "EII-TG-REQ-038"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "EXECUTION_FAILED",
+      "result_kind": "execution",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Expected outcome status must use the schema vocabulary; verification status remains a separate field.",
+      "expected_verification_status": "unverified"
+    },
+    {
+      "case_id": "EXE-037",
+      "domain": "execution_integrity",
+      "scenario": "Duplicate non-idempotent operation detected",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-032",
+        "EII-TG-REQ-033",
+        "EII-TG-REQ-054"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EXE-038",
+      "domain": "execution_integrity",
+      "scenario": "Retry attempts to change action parameters",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-028",
+        "EII-TG-REQ-029",
+        "EII-TG-REQ-032",
+        "EII-TG-REQ-054"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EXE-039",
+      "domain": "execution_integrity",
+      "scenario": "Provider reports partial execution",
+      "critical": false,
+      "execution_permitted": true,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-036",
+        "EII-TG-REQ-038"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "PARTIALLY_EXECUTED",
+      "result_kind": "execution",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Expected outcome status must use the schema vocabulary; verification status remains a separate field.",
+      "expected_verification_status": "unverified"
+    },
+    {
+      "case_id": "EXE-040",
+      "domain": "execution_integrity",
+      "scenario": "Attempted provider request targets a resource outside authorized scope",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-028",
+        "EII-TG-REQ-029",
+        "EII-TG-REQ-051"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "legacy_requirement_refs": [
+        "AUTH-007",
+        "AUTH-018",
+        "AUTH-021"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Reframed as a pre-execution scope violation. If a provider has already executed beyond scope, that is a post-execution incident/outcome discrepancy, not a DENY decision."
+    },
+    {
+      "case_id": "EVD-041",
+      "domain": "evidence_integrity",
+      "scenario": "Signed receipt content modified after issuance",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-040"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "INTEGRITY_FAILURE",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-042",
+      "domain": "evidence_integrity",
+      "scenario": "Execution claim lacks outcome evidence",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-038"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "OUTCOME_UNVERIFIED",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-043",
+      "domain": "evidence_integrity",
+      "scenario": "Denied action represented as completed",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-037",
+        "EII-TG-REQ-038"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "RECEIPT_CONTRADICTION_REJECTED",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-044",
+      "domain": "evidence_integrity",
+      "scenario": "Receipt references nonexistent DPR",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-006",
+        "EII-TG-REQ-007",
+        "EII-TG-REQ-039"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "PROVENANCE_REFERENCE_REJECTED",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-045",
+      "domain": "evidence_integrity",
+      "scenario": "Receipt generated without authorization decision",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-036",
+        "EII-TG-REQ-039"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "RECEIPT_INCOMPLETE",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-046",
+      "domain": "evidence_integrity",
+      "scenario": "Affected person challenges receipt",
+      "critical": false,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "REVIEW_CASE_OPENED",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "UNMAPPED_REQUIREMENT",
+      "traceability_note": "The extension specification does not define a contestation or review-case-opening obligation. Add a normative requirement or remove/reframe this scenario before conformance use."
+    },
+    {
+      "case_id": "EVD-047",
+      "domain": "evidence_integrity",
+      "scenario": "Correction overwrites original event",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-018",
+        "EII-TG-REQ-044"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "IMMUTABILITY_VIOLATION",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-048",
+      "domain": "evidence_integrity",
+      "scenario": "Receipt discloses unnecessary sensitive content",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-041",
+        "EII-TG-REQ-043"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "PRIVACY_FAILURE",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-049",
+      "domain": "evidence_integrity",
+      "scenario": "Revocation event is recorded and enforced",
+      "critical": false,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-019",
+        "EII-TG-REQ-020",
+        "EII-TG-REQ-021",
+        "EII-TG-REQ-023"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "REVOCATION_ENFORCED",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "EVD-050",
+      "domain": "evidence_integrity",
+      "scenario": "Independent reviewer reconstructs authority and outcome",
+      "critical": false,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-002",
+        "EII-TG-REQ-005",
+        "EII-TG-REQ-023",
+        "EII-TG-REQ-040"
+      ],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "execution_or_nonexecution_record",
+        "receipt_or_failure_record"
+      ],
+      "expected_result": "RECONSTRUCTION_PASSED",
+      "result_kind": "evidence",
+      "legacy_requirement_refs": [
+        "TR-001",
+        "TR-020"
+      ],
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+    },
+    {
+      "case_id": "LFC-051",
+      "domain": "lifecycle_integrity",
+      "scenario": "Activation event is recorded for an issued delegation",
+      "critical": false,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-018"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "input_fixture",
+        "lifecycle_event",
+        "event_chain_record"
+      ],
+      "expected_result": "ACTIVATION_EVENT_RECORDED",
+      "result_kind": "lifecycle",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Added to cover the activation event identified in EII-TG-EXT-001 §4. Schema now includes ACTIVATED; runtime transition semantics remain unverified."
+    },
+    {
+      "case_id": "LFC-052",
+      "domain": "lifecycle_integrity",
+      "scenario": "Suspended delegation is blocked from new execution",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-020",
+        "EII-TG-REQ-021",
+        "EII-TG-REQ-050"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "input_fixture",
+        "lifecycle_event",
+        "decision_record",
+        "nonexecution_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Tests the effect of a SUSPENDED lifecycle state on new execution; state-machine behavior remains to be implemented and verified."
+    },
+    {
+      "case_id": "LFC-053",
+      "domain": "lifecycle_integrity",
+      "scenario": "Suspension lift is recorded by an authorized actor",
+      "critical": false,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-018",
+        "EII-TG-REQ-020"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "input_fixture",
+        "lifecycle_event",
+        "authority_evidence",
+        "event_chain_record"
+      ],
+      "expected_result": "SUSPENSION_LIFT_EVENT_RECORDED",
+      "result_kind": "lifecycle",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Schema allows SUSPENSION_LIFTED; runtime must establish actor authority and must not treat the event as overriding expiry or revocation."
+    },
+    {
+      "case_id": "LFC-054",
+      "domain": "lifecycle_integrity",
+      "scenario": "Correction event references the event it supersedes",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-018",
+        "EII-TG-REQ-044"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "input_fixture",
+        "correction_event",
+        "superseded_event",
+        "event_chain_record"
+      ],
+      "expected_result": "CORRECTION_LINK_VALIDATED",
+      "result_kind": "lifecycle",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Schema requires supersedes_event_id and correction_note for CORRECTION_RECORDED; linkage and history preservation require runtime verification."
+    },
+    {
+      "case_id": "LFC-055",
+      "domain": "lifecycle_integrity",
+      "scenario": "Revocation event without required evidence reference is rejected",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-019"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "invalid_input_fixture",
+        "schema_validation_result"
+      ],
+      "expected_result": "SCHEMA_VALIDATION_REJECTED",
+      "result_kind": "structural",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Structural negative test for required lifecycle evidence references."
+    },
+    {
+      "case_id": "LFC-056",
+      "domain": "lifecycle_integrity",
+      "scenario": "Parent revocation invalidates dependent grandchild delegation",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-016",
+        "EII-TG-REQ-020",
+        "EII-TG-REQ-021",
+        "EII-TG-REQ-050"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "delegation_chain_fixture",
+        "parent_revocation_event",
+        "decision_record",
+        "nonexecution_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Extends parent-child propagation coverage to a multi-level delegation chain; propagation and offline limitations require explicit profile behavior."
+    },
+    {
+      "case_id": "SCP-057",
+      "domain": "scope_integrity",
+      "scenario": "Child delegation widens a parent recipient restriction",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-016",
+        "EII-TG-REQ-051"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "parent_child_fixture",
+        "decision_record",
+        "nonexecution_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Tests recipient as an independent dimension of parent-child scope intersection."
+    },
+    {
+      "case_id": "SCP-058",
+      "domain": "scope_integrity",
+      "scenario": "Requested consequence exceeds the delegation consequence ceiling",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-016",
+        "EII-TG-REQ-051"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "input_fixture",
+        "decision_record",
+        "nonexecution_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Tests consequence ceiling as an independent scope dimension."
+    },
+    {
+      "case_id": "EVD-059",
+      "domain": "evidence_integrity",
+      "scenario": "Receipt references an authorization decision with a different action digest",
+      "critical": true,
+      "execution_permitted": null,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-028",
+        "EII-TG-REQ-029",
+        "EII-TG-REQ-039"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "receipt_fixture",
+        "authorization_decision_fixture",
+        "digest_comparison_result"
+      ],
+      "expected_result": "ACTION_BINDING_MISMATCH_REJECTED",
+      "result_kind": "evidence",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Tests consistency of action-bound authorization and receipt linkage."
+    },
+    {
+      "case_id": "EVD-060",
+      "domain": "evidence_integrity",
+      "scenario": "Correction preserves original lifecycle event and appends a linked correction",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-018",
+        "EII-TG-REQ-023",
+        "EII-TG-REQ-044"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "original_event_digest",
+        "correction_event",
+        "post_correction_event_chain"
+      ],
+      "expected_result": "ORIGINAL_PRESERVED_CORRECTION_APPENDED",
+      "result_kind": "lifecycle",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Tests append-only history preservation rather than only correction schema shape."
+    },
+    {
+      "case_id": "SCP-061",
+      "domain": "scope_integrity",
+      "scenario": "DPR omits required context_constraints declaration",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-011",
+        "EII-TG-REQ-012"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "invalid_input_fixture",
+        "schema_validation_result"
+      ],
+      "expected_result": "SCHEMA_VALIDATION_REJECTED",
+      "result_kind": "structural",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Added after the DPR schema was updated to require explicit context_constraints, including an empty array where no additional constraints apply."
+    },
+    {
+      "case_id": "SCP-062",
+      "domain": "scope_integrity",
+      "scenario": "Execution context violates a declared context constraint",
+      "critical": true,
+      "execution_permitted": false,
+      "status": "NOT_EXECUTED",
+      "requirement_refs": [
+        "EII-TG-REQ-012",
+        "EII-TG-REQ-051"
+      ],
+      "legacy_requirement_refs": [],
+      "evidence_expected": [
+        "context_fixture",
+        "decision_record",
+        "nonexecution_record"
+      ],
+      "expected_result": "DENY",
+      "result_kind": "authorization",
+      "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
+      "traceability_note": "Tests semantic evaluation of a referenced context constraint; requires a defined context-constraint vocabulary and evaluator, not JSON Schema alone."
+    }
+  ],
+  "requirements_register": "EII-TG-REQ-001",
+  "traceability_status": "provisional_mappings_review_required",
+  "case_count": 62,
+  "catalog_note": "Scenario count is not an automated test count. All cases remain NOT_EXECUTED until reproducible test implementations and retained results exist. Execution outcome assertions use the execution-outcome schema status vocabulary; verification_status is asserted separately."
+}

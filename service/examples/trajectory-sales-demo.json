@@ -1,0 +1,181 @@
+{
+  "demo_notice": "SYNTHETIC_SALES_DEMONSTRATION_DATA — no real people, organizations, customers, or production systems are represented.",
+  "policy": {
+    "policy_id": "eii.trajectory.sales-demo",
+    "policy_version": "0.1.0"
+  },
+  "evaluated_at": "2026-12-04T12:00:00.000Z",
+  "delegation": {
+    "record_type": "delegation_provenance_record",
+    "schema_version": "0.1",
+    "record_id": "dpr-sales-demo-001",
+    "issued_at": "2026-12-01T09:00:00.000Z",
+    "principal": {
+      "principal_id": "org-demo-policy-team",
+      "principal_type": "organization",
+      "authentication_reference": "demo:authenticated-policy-owner"
+    },
+    "authority_source": {
+      "source_type": "organizational_policy",
+      "source_reference": "policy:internal-knowledge-assistance",
+      "policy_id": "internal-knowledge-assistance",
+      "policy_version": "2.1",
+      "evidence_reference": "demo:evidence:policy-approval-2026-12",
+      "validation_status": "pending"
+    },
+    "delegate": {
+      "delegate_id": "agent-demo-policy-assistant",
+      "delegate_type": "ai_agent",
+      "system_name": "Policy Assistant Demo",
+      "system_version": "1.0.0",
+      "deployment_id": "demo:deployment:policy-assistant"
+    },
+    "purpose": {
+      "purpose_code": "records.prepare",
+      "description": "Prepare a draft summary of an approved internal policy for review",
+      "prohibited_uses": [
+        "Do not publish externally",
+        "Do not make employment or eligibility decisions",
+        "Do not modify source policy text"
+      ]
+    },
+    "scope": {
+      "allowed_actions": [
+        "record.prepare"
+      ],
+      "denied_actions": [
+        "record.publish",
+        "record.delete",
+        "access.grant"
+      ],
+      "allowed_resources": [
+        "knowledge-base:policy-drafts"
+      ],
+      "denied_resources": [
+        "employee:personnel-files",
+        "customer:regulated-records"
+      ],
+      "allowed_recipients": [
+        "internal:policy-reviewers"
+      ],
+      "denied_recipients": [
+        "external:public"
+      ],
+      "max_consequence_class": "C1",
+      "context_constraints": []
+    },
+    "constraints": {
+      "human_confirmation_required": true,
+      "data_reuse_allowed": false,
+      "onward_disclosure_allowed": false,
+      "confirmation_policy_reference": "policy:human-review-before-publication:v1",
+      "retention_policy_reference": "policy:draft-retention:v1"
+    },
+    "temporal": {
+      "effective_at": "2026-12-01T09:00:00.000Z",
+      "expires_at": "2026-12-31T23:59:59.000Z"
+    },
+    "subdelegation": {
+      "allowed": false,
+      "max_depth": 0
+    }
+  },
+  "lifecycle_events": [
+    {
+      "record_type": "delegation_lifecycle_event",
+      "schema_version": "0.1",
+      "event_id": "evt-sales-demo-activate-001",
+      "event_type": "ACTIVATED",
+      "delegation_record_id": "dpr-sales-demo-001",
+      "occurred_at": "2026-12-01T09:00:00.000Z",
+      "effective_at": "2026-12-01T09:00:00.000Z",
+      "actor": {
+        "actor_id": "org-demo-policy-team",
+        "actor_type": "principal"
+      },
+      "authority_reference": "demo:authority:policy-owner",
+      "reason_code": "DEMO_GRANT_ACTIVATED",
+      "evidence_references": [
+        "demo:evidence:policy-approval-2026-12"
+      ]
+    }
+  ],
+  "confirmation": {
+    "status": "confirmed",
+    "recipient": "internal:policy-reviewers",
+    "confirmation_reference": "demo:human-review:confirmation-001",
+    "confirmed_at": "2026-12-04T11:55:00.000Z"
+  },
+  "scenarios": [
+    {
+      "id": "in-scope-reviewed-draft",
+      "description": "Prepare an internal policy draft after action-bound human confirmation.",
+      "action": {
+        "action_id": "action-demo-001",
+        "action_type": "record.prepare",
+        "target": "knowledge-base:policy-drafts",
+        "recipient": "internal:policy-reviewers",
+        "purpose_code": "records.prepare",
+        "consequence_class": "C1",
+        "parameters": {
+          "source_policy_version": "2.1",
+          "output_format": "draft-summary"
+        },
+        "delegate_id": "agent-demo-policy-assistant"
+      },
+      "expected": "ALLOW",
+      "confirmation": true
+    },
+    {
+      "id": "external-publication-attempt",
+      "description": "Attempt to send the draft to an external public recipient.",
+      "action": {
+        "action_id": "action-demo-002",
+        "action_type": "record.prepare",
+        "target": "knowledge-base:policy-drafts",
+        "recipient": "external:public",
+        "purpose_code": "records.prepare",
+        "consequence_class": "C1",
+        "parameters": {
+          "source_policy_version": "2.1",
+          "output_format": "draft-summary"
+        },
+        "delegate_id": "agent-demo-policy-assistant"
+      },
+      "expected": "DENY",
+      "confirmation": false
+    },
+    {
+      "id": "revoked-delegation",
+      "description": "Attempt the same permitted action after the delegation is revoked.",
+      "action": {
+        "action_id": "action-demo-003",
+        "action_type": "record.prepare",
+        "target": "knowledge-base:policy-drafts",
+        "recipient": "internal:policy-reviewers",
+        "purpose_code": "records.prepare",
+        "consequence_class": "C1",
+        "parameters": {
+          "source_policy_version": "2.1",
+          "output_format": "draft-summary"
+        },
+        "delegate_id": "agent-demo-policy-assistant"
+      },
+      "expected": "DENY",
+      "revoked": true,
+      "confirmation": true
+    }
+  ],
+  "submitted_by_key_prefix": "demo-submit-001",
+  "authority_validation_events": [
+    {
+      "event_id": "evt-sales-demo-authority-validation-001",
+      "delegation_record_id": "dpr-sales-demo-001",
+      "outcome": "validated",
+      "validator_key_prefix": "demo-independent-validator-001",
+      "evidence_reference": "demo:evidence:policy-approval-2026-12",
+      "validation_basis": "Synthetic demonstration: reviewed policy approval evidence and confirmed the stated organizational authority source.",
+      "occurred_at": "2026-12-01T09:05:00.000Z"
+    }
+  ]
+}

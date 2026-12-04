@@ -91,6 +91,14 @@ if (mode === "production") {
   if (expected.origin !== publicBase.origin) {
     fail("TRUST_RECEIPT_BASE_URL must match PUBLIC_BASE_URL.");
   }
+  const smokeOriginValue = process.env.TRUST_RECEIPT_SMOKE_ORIGIN;
+  const smokeOrigin = requireHttpsUrl("TRUST_RECEIPT_SMOKE_ORIGIN", smokeOriginValue);
+  if (smokeOrigin.pathname !== "/" || smokeOrigin.search || smokeOrigin.hash) {
+    fail("TRUST_RECEIPT_SMOKE_ORIGIN must be an HTTPS origin without a path, query, or fragment.");
+  }
+  if (!origins.includes(smokeOrigin.origin)) {
+    fail("TRUST_RECEIPT_SMOKE_ORIGIN must be included in ALLOWED_ORIGINS.");
+  }
   for (const name of ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"]) {
     if (!process.env[name]) fail(`${name} is required for production deployment.`);
   }

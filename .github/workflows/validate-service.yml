@@ -19,6 +19,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: service
@@ -39,6 +40,27 @@ jobs:
 
       - name: Run service tests
         run: npm test
+
+      - name: Apply all D1 migrations to a clean local database
+        run: npm run db:migrate:local
+
+      - name: Exercise authenticated routes and concurrent permit claim against local D1
+        run: |
+          mkdir -p artifacts
+          node tools/run-trajectory-d1-integration.mjs > artifacts/trajectory-d1-integration-report.json
+
+      - name: Execute Trajectory Governance sales demonstration
+        run: node tools/run-trajectory-sales-demo.mjs > artifacts/trajectory-sales-demo-report.json
+
+      - name: Upload reproducible sales and D1 integration evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: trajectory-governance-evidence-${{ github.sha }}
+          path: |
+            service/artifacts/trajectory-d1-integration-report.json
+            service/artifacts/trajectory-sales-demo-report.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Bundle Worker without deploying
         run: npx --yes wrangler@4.112.0 deploy --dry-run --outdir dist
