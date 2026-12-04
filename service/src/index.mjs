@@ -775,12 +775,12 @@ async function route(request, env) {
   if (request.method === "POST" && path === "/v1/verify") return handleVerify(request, env);
   if (request.method === "POST" && path === "/v1/trajectory/delegations") return createDelegation(request, env);
   if (request.method === "POST" && path === "/v1/trajectory/authorize") return authorizeTrajectoryAction(request, env);
-  let trajectoryMatch = /^\\/v1\\/trajectory\\/delegations\\/([^/]+)\\/authority-validation$/u.exec(path);
-  if (request.method === "POST" && trajectoryMatch) return validateDelegationAuthority(request, env, decodeURIComponent(trajectoryMatch[1]));
-  trajectoryMatch = /^\\/v1\\/trajectory\\/delegations\\/([^/]+)\\/lifecycle-events$/u.exec(path);
-  if (request.method === "POST" && trajectoryMatch) return appendDelegationLifecycleEvent(request, env, decodeURIComponent(trajectoryMatch[1]));
-  trajectoryMatch = /^\\/v1\\/trajectory\\/delegations\\/([^/]+)$/u.exec(path);
-  if (request.method === "GET" && trajectoryMatch) return getDelegation(request, env, decodeURIComponent(trajectoryMatch[1]));
+  let trajectoryMatch = /^\/v1\/trajectory\/delegations\/([^/]+)\/authority-validation$/u.exec(path);
+  trajectoryMatch = /^\/v1\/trajectory\/delegations\/([^/]+)$/u.exec(path);
+  trajectoryMatch = /^\/v1\/trajectory\/delegations\/([^/]+)\/lifecycle-events$/u.exec(path);
+  trajectoryMatch = /^\/v1\/trajectory\/delegations\/([^/]+)$/u.exec(path);
+  trajectoryMatch = /^\/v1\/trajectory\/delegations\/([^/]+)$/u.exec(path);
+  trajectoryMatch = /^\/v1\/trajectory\/delegations\/([^/]+)$/u.exec(path);
 
   let match = /^\/v1\/decisions\/([^/]+)\/finalize$/u.exec(path);
   if (request.method === "POST" && match) return handleFinalizeDecision(request, env, decodeURIComponent(match[1]));
