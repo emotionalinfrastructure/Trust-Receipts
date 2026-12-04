@@ -87,7 +87,7 @@ This is a deliberately strict exact-match profile. Wildcard resource semantics, 
 
 ## 6. Candidate regression tests
 
-The test file contains 13 deterministic cases covering:
+The test file contains 15 deterministic cases covering:
 - An in-scope ALLOW and permit metadata.
 - Explicit deny-overrides.
 - Resource-scope denial.
