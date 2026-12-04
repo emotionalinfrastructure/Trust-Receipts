@@ -85,7 +85,7 @@ This is a pre-provider authorization claim, not provider mediation. The service 
 
 - Execute every scenario in fixtures/trajectory-governance-cases.v0.1.json.
 - Change NOT_EXECUTED only when an automated test actually runs and asserts the expected result.
-- The real local-D1 integration test submits two simultaneous claims for one permit and asserts exactly one 201 and one 409; this passed on commit `75c0e603909ce68b9af0e76cdcb519a0541d3ffe`. Continue with cross-process lifecycle mutation, concurrent lifecycle transition, revocation-versus-claim, and organization-isolation race tests.
+- The real local-D1 integration test submits two simultaneous claims for one permit and asserts exactly one 201 and one 409; this passed on commit `91168a058e5c6776623a9fcbf503a401d9a27368`. Continue with cross-process lifecycle mutation, concurrent lifecycle transition, revocation-versus-claim, and organization-isolation race tests.
 - Add duplicate/conflicting event, parent revocation, expiry, stale confirmation, digest mismatch, and provider-timeout/reconciliation tests.
 - Test data isolation between organizations and scope separation among submitter, validator, administrator, and service identities.
 
