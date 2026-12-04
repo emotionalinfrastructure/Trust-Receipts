@@ -87,6 +87,7 @@ jobs:
           [ -n "${ISSUER_PUBLIC_KEY_SPKI_BASE64}" ] || missing+=("secret ISSUER_PUBLIC_KEY_SPKI_BASE64")
           [ -n "${BOOTSTRAP_ADMIN_TOKEN}" ] || missing+=("secret BOOTSTRAP_ADMIN_TOKEN")
           [ -n "${TRUST_RECEIPT_BASE_URL}" ] || missing+=("variable TRUST_RECEIPT_BASE_URL")
+          [ -n "${TRUST_RECEIPT_SMOKE_ORIGIN}" ] || missing+=("variable TRUST_RECEIPT_SMOKE_ORIGIN")
           if [ "${#missing[@]}" -ne 0 ]; then
             echo "::error::Deployment blocked: configure the following in repository or 'production' environment settings:"
             printf '::error::  - %s\n' "${missing[@]}"
