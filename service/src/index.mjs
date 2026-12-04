@@ -335,6 +335,120 @@ async function handleBootstrap(request, env) {
   }, 201);
 }
 
+async function handleCreateApiKey(request, env) {
+  const auth = await requireApiKey(request, env, "admin:keys:write");
+  const body = await readJson(request);
+  const label = body.label;
+  const scopes = body.scopes;
+  const subjectId = body.subject_id ?? null;
+  const subjectType = body.subject_type ?? null;
+  if (typeof label !== "string" || label.trim().length < 1 || label.length > 120) {
+    throw new HttpError(422, "INVALID_API_KEY_LABEL", "label must contain 1 to 120 characters.");
+  }
+  if (!Array.isArray(scopes) || scopes.length < 1 || !scopes.every(scope => typeof scope === "string" && ALLOWED_SCOPES.includes(scope))) {
+    throw new HttpError(422, "INVALID_SCOPE", "scopes must be a non-empty array of supported scope values.");
+  }
+  if (scopes.includes("admin:*") && !auth.scopes.includes("admin:*")) {
+    throw new HttpError(403, "ADMIN_SCOPE_ESCALATION_DENIED", "Only an admin:* credential may create another admin:* credential.");
+  }
+  if ((subjectId === null) !== (subjectType === null) ||
+      (subjectId !== null && (typeof subjectId !== "string" || subjectId.length < 1 || subjectId.length > 256)) ||
+      (subjectType !== null && !["delegate", "human", "organization", "administrator"].includes(subjectType))) {
+    throw new HttpError(422, "INVALID_API_KEY_SUBJECT", "subject_id and subject_type must be supplied together with a supported subject type.");
+  }
+  if ((scopes.includes("trajectory:authorize") || scopes.includes("trajectory:permits:claim")) &&
+      (subjectType !== "delegate" || !subjectId)) {
+    throw new HttpError(422, "DELEGATE_SUBJECT_REQUIRED", "Authorization and permit-claim keys must be bound to a delegate subject.");
+  }
+  if (scopes.includes("trajectory:confirm") &&
+      (!subjectId || !["human", "organization"].includes(subjectType))) {
+    throw new HttpError(422, "PRINCIPAL_SUBJECT_REQUIRED", "Confirmation keys must be bound to a human or organization principal.");
+  }
+
+  const apiKey = randomToken("tr_live");
+  const keyHash = await sha256Text(apiKey);
+  const createdAt = nowIso();
+  const audit = {
+    event_id:randomId("audit"),
+    event_type:"api_key.created",
+    actor:auth.key_prefix,
+    subject:auth.organization_id,
+    details_json:JSON.stringify({label,scopes,subject_id:subjectId,subject_type:subjectType,key_prefix:apiKey.slice(0,16)}),
+    created_at:createdAt
+  };
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO api_keys (key_hash, key_prefix, organization_id, label, scopes_json, status, subject_id, subject_type, created_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)"
+    ).bind(keyHash,apiKey.slice(0,16),auth.organization_id,label.trim(),JSON.stringify(scopes),subjectId,subjectType,createdAt),
+    env.DB.prepare(
+      "INSERT INTO audit_events (event_id, event_type, actor, subject, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(audit.event_id,audit.event_type,audit.actor,audit.subject,audit.details_json,audit.created_at)
+  ]);
+  return jsonResponse(request,env,{
+    api_key:apiKey,
+    warning:"This plaintext API key is returned once. Store it in an approved secret manager.",
+    organization_id:auth.organization_id,
+    label:label.trim(),
+    scopes,
+    subject_id:subjectId,
+    subject_type:subjectType,
+    key_prefix:apiKey.slice(0,16),
+    created_at:createdAt
+  },201);
+}
+
+async function handleListApiKeys(request, env) {
+  const auth = await requireApiKey(request, env, "admin:keys:read");
+  const rows = await env.DB.prepare(
+    "SELECT key_prefix, organization_id, label, scopes_json, status, subject_id, subject_type, created_at, last_used_at FROM api_keys WHERE organization_id = ? ORDER BY created_at DESC"
+  ).bind(auth.organization_id).all();
+  return jsonResponse(request,env,{
+    organization_id:auth.organization_id,
+    api_keys:(rows.results ?? []).map(row=>({
+      key_prefix:row.key_prefix,
+      label:row.label,
+      scopes:parseScopes(row.scopes_json),
+      status:row.status,
+      subject_id:row.subject_id ?? null,
+      subject_type:row.subject_type ?? null,
+      created_at:row.created_at,
+      last_used_at:row.last_used_at ?? null
+    }))
+  });
+}
+
+async function handleRevokeApiKey(request, env, keyPrefix) {
+  const auth = await requireApiKey(request, env, "admin:keys:revoke");
+  if (!keyPrefix || keyPrefix.length > 32) throw new HttpError(422,"INVALID_API_KEY_PREFIX","API key prefix is invalid.");
+  if (keyPrefix === auth.key_prefix) throw new HttpError(409,"CANNOT_REVOKE_CURRENT_KEY","The credential used for this request cannot revoke itself.");
+  const target = await env.DB.prepare(
+    "SELECT key_prefix, status, label FROM api_keys WHERE organization_id = ? AND key_prefix = ?"
+  ).bind(auth.organization_id,keyPrefix).first();
+  if (!target) throw new HttpError(404,"API_KEY_NOT_FOUND","The API key does not exist in this organization.");
+  if (target.status !== "active") throw new HttpError(409,"API_KEY_NOT_ACTIVE","Only an active API key can be revoked.");
+  const revokedAt = nowIso();
+  const audit = {
+    event_id:randomId("audit"),
+    event_type:"api_key.revoked",
+    actor:auth.key_prefix,
+    subject:auth.organization_id,
+    details_json:JSON.stringify({key_prefix:keyPrefix,label:target.label}),
+    created_at:revokedAt
+  };
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE api_keys SET status = 'revoked' WHERE organization_id = ? AND key_prefix = ? AND status = 'active'"
+    ).bind(auth.organization_id,keyPrefix),
+    env.DB.prepare(
+      "INSERT INTO audit_events (event_id, event_type, actor, subject, details_json, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(audit.event_id,audit.event_type,audit.actor,audit.subject,audit.details_json,audit.created_at)
+  ]);
+  if ((results?.[0]?.meta?.changes ?? 0) !== 1) {
+    throw new HttpError(409,"API_KEY_REVOCATION_CONFLICT","The API key changed state before revocation committed.");
+  }
+  return jsonResponse(request,env,{key_prefix:keyPrefix,status:"revoked",revoked_at:revokedAt});
+}
+
 async function handleCreateDecision(request, env) {
   const auth = await requireApiKey(request, env, "decisions:evaluate");
   const body = await readJson(request);
@@ -824,6 +938,10 @@ async function route(request, env) {
   }
   if (request.method === "GET" && path === "/.well-known/ai-trust-receipt-keys.json") return handleKeys(request, env);
   if (request.method === "POST" && path === "/v1/admin/bootstrap") return handleBootstrap(request, env);
+  if (request.method === "POST" && path === "/v1/admin/api-keys") return handleCreateApiKey(request, env);
+  if (request.method === "GET" && path === "/v1/admin/api-keys") return handleListApiKeys(request, env);
+  let apiKeyMatch = /^\/v1\/admin\/api-keys\/([^/]+)\/revoke$/u.exec(path);
+  if (request.method === "POST" && apiKeyMatch) return handleRevokeApiKey(request, env, decodeURIComponent(apiKeyMatch[1]));
   if (request.method === "POST" && path === "/v1/decisions") return handleCreateDecision(request, env);
   if (request.method === "POST" && path === "/v1/verify") return handleVerify(request, env);
   if (request.method === "POST" && path === "/v1/trajectory/delegations") return createDelegation(request, env);
