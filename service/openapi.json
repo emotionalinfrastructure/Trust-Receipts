@@ -864,6 +864,16 @@
               }
             }
           },
+          "409": {
+            "description": "The same action digest already has an active or claimed permit, or confirmation was already consumed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
