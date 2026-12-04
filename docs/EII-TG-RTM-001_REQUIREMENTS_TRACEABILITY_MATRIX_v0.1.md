@@ -263,3 +263,45 @@ GitHub Actions run **#189** (run ID `47417663832`) completed with conclusion **S
 The contract test module contains 30 tests. The run establishes that those tests passed on both supported Python versions. It does not mean all 62 adversarial catalog scenarios were executed; they remain `NOT_EXECUTED`.
 
 **Updated determination:** 54 normative requirements registered; 62 adversarial scenarios catalogued; 30 contract tests passed in CI on Python 3.10 and 3.12; full scenario execution, runtime extension integration, independent evaluation, and extension conformance remain outstanding.
+
+
+## 16. Semantic evaluator implementation checkpoint
+
+A first semantic evaluator candidate is now present at `service/src/trajectory-authorization.mjs`, with a 13-case Node test module at `service/test/trajectory-authorization.test.mjs`. Its design and explicit claim boundary are documented in **EII-TG-RUNTIME-001**.
+
+The evaluator currently implements a subset of the extension's semantic requirements:
+- DPR and authority-source presence/status checks.
+- Activation, suspension, reinstatement, revocation, and expiry evaluation from supplied lifecycle events.
+- Parent-chain continuity and selected inherited scope/constraint checks.
+- Action, resource, purpose, recipient, and consequence checks.
+- Context-constraint result handling.
+- Action-digest and recipient-bound confirmation.
+- Decision precedence and short-lived, single-use permit metadata.
+
+**Evidence status:** Code and tests have been committed to the extension branch. The 13 Node tests are authored but not executed in a confirmed CI run. No runtime route calls this evaluator yet. No DPR or lifecycle event persistence has been added. No opaque execution token, atomic one-use reservation, provider adapter, or authoritative execution-boundary revalidation has been implemented.
+
+The evaluator's `permit_issuance_eligible` output is not permission to execute. Its permit identifier is not a bearer credential. The evaluator processes the lifecycle snapshot supplied by its caller and does not establish that the snapshot is complete, authentic, or current at the external provider boundary.
+
+### 16.1 Updated implementation status
+
+| Capability | Status |
+|---|---|
+| Semantic evaluator module | Implemented as candidate code |
+| Parent/child scope narrowing | Partial semantic implementation; test execution pending |
+| Lifecycle state interpretation | Partial semantic implementation over supplied events |
+| Action-bound confirmation | Candidate implementation; test execution pending |
+| D1 append-only DPR/lifecycle storage | Not implemented |
+| DPR/event authenticity and trust profile | Not implemented |
+| Decision persistence | Not integrated |
+| Opaque permit issuance and token-hash persistence | Not implemented |
+| Atomic single-use permit reservation | Not implemented |
+| Pre-provider execution adapter | Not implemented |
+| Provider outcome reconciliation | Not integrated with this extension |
+| 62-scenario execution | Not executed |
+| Independent evaluation / conformance | Not established |
+
+### 16.2 Next implementation gate
+
+The next code increment must add the D1 append-only provenance and lifecycle store, then connect the evaluator to authenticated service routes. Only after that should the implementation create a separate opaque permit capability and an execution adapter that re-reads lifecycle state and atomically claims the permit before a provider call. The existing post-action finalization endpoint must remain a receipt/outcome step, not be represented as the execution authorization boundary.
+
+**Updated determination:** A semantic evaluator candidate and 13 authored Node regression tests now exist. They have not yet been confirmed in CI and are not wired into the operational request path. Runtime enforcement remains unimplemented; all 62 adversarial catalog scenarios remain NOT_EXECUTED.
