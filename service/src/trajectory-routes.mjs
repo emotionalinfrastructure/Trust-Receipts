@@ -211,6 +211,12 @@ export async function authorizeTrajectoryAction(request, env) {
   const chain = await getChain(env, actor.organization_id, stored.record);
   const records = [stored.record, ...chain.ancestors];
   const events = await getEventsForChain(env, actor.organization_id, records);
+  const lifecycleVersions = {};
+  for (const item of records) {
+    const versionRow = await env.DB.prepare("SELECT lifecycle_version FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(actor.organization_id,item.record_id).first();
+    if (!versionRow) fail(409, "LIFECYCLE_VERSION_UNAVAILABLE", "A delegation in the parent chain has no lifecycle version.");
+    lifecycleVersions[item.record_id] = Number(versionRow.lifecycle_version ?? 0);
+  }
   const statuses = {};
   for (const item of records) statuses[item.record_id] = await getAuthorityStatus(env, actor.organization_id, item.record_id);
   const policy = body.policy;
@@ -287,7 +293,8 @@ export async function authorizeTrajectoryAction(request, env) {
       policy,
       context_constraint_results:{},
       confirmation_event_id:confirmationEventId,
-      confirmation_decision_id:body.confirmation_decision_id ?? null
+      confirmation_decision_id:body.confirmation_decision_id ?? null,
+      lifecycle_versions:lifecycleVersions
     }
   };
   const token = decision.decision === "ALLOW" && evaluated.permit_issuance_eligible
@@ -320,6 +327,13 @@ export async function authorizeTrajectoryAction(request, env) {
         permitEvent.event_id,decision.permit.permit_id,actor.key_prefix,createdAt,permitEvent.event_json
       )
     );
+    for (const [delegationRecordId, lifecycleVersion] of Object.entries(lifecycleVersions)) {
+      statements.push(
+        env.DB.prepare("INSERT INTO trajectory_permit_lifecycle_bindings (permit_id, organization_id, delegation_record_id, lifecycle_version) VALUES (?, ?, ?, ?)").bind(
+          decision.permit.permit_id,actor.organization_id,delegationRecordId,lifecycleVersion
+        )
+      );
+    }
     if (confirmationEventId) {
       const consumptionId = randomId("tg_confirmation_consumed");
       const consumption = {
