@@ -244,11 +244,22 @@ async function handleBootstrap(request, env) {
   const organizationId = body.organization_id ?? env.ISSUER_ORGANIZATION_ID;
   const label = body.label ?? "initial operational key";
   const scopes = Array.isArray(body.scopes) && body.scopes.length > 0 ? body.scopes : DEFAULT_SCOPES;
+  const subjectId = body.subject_id ?? null;
+  const subjectType = body.subject_type ?? null;
   if (typeof organizationId !== "string" || organizationId.length < 1 || organizationId.length > 160) {
     throw new HttpError(422, "INVALID_ORGANIZATION", "organization_id must be a non-empty string of at most 160 characters.");
   }
   if (!scopes.every((scope) => ALLOWED_SCOPES.includes(scope) || scope === "admin:*")) {
     throw new HttpError(422, "INVALID_SCOPE", "One or more requested scopes are unsupported.");
+  }
+  if ((subjectId === null) !== (subjectType === null) ||
+      (subjectId !== null && (typeof subjectId !== "string" || subjectId.length < 1 || subjectId.length > 256)) ||
+      (subjectType !== null && !["delegate", "human", "organization", "administrator"].includes(subjectType))) {
+    throw new HttpError(422, "INVALID_API_KEY_SUBJECT", "subject_id and subject_type must be supplied together with a supported subject type.");
+  }
+  if ((scopes.includes("trajectory:authorize") || scopes.includes("trajectory:permits:claim")) &&
+      (subjectType !== "delegate" || !subjectId)) {
+    throw new HttpError(422, "DELEGATE_SUBJECT_REQUIRED", "Authorization and permit-claim keys must be bound to a delegate subject.");
   }
 
   const apiKey = randomToken("tr_live");
@@ -258,9 +269,9 @@ async function handleBootstrap(request, env) {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO api_keys
-       (key_hash, key_prefix, organization_id, label, scopes_json, status, created_at)
-       VALUES (?, ?, ?, ?, ?, 'active', ?)`,
-    ).bind(keyHash, apiKey.slice(0, 16), organizationId, label, JSON.stringify(scopes), createdAt),
+       (key_hash, key_prefix, organization_id, label, scopes_json, status, subject_id, subject_type, created_at)
+       VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+    ).bind(keyHash, apiKey.slice(0, 16), organizationId, label, JSON.stringify(scopes), subjectId, subjectType, createdAt),
     env.DB.prepare(
       `INSERT INTO issuer_keys
        (key_id, algorithm, public_jwk_json, status, created_at)
@@ -271,6 +282,8 @@ async function handleBootstrap(request, env) {
   await insertAudit(env, "bootstrap.api_key_created", "bootstrap", organizationId, {
     label,
     scopes,
+    subject_id: subjectId,
+    subject_type: subjectType,
     key_prefix: apiKey.slice(0, 16),
   });
   return jsonResponse(request, env, {
@@ -278,6 +291,8 @@ async function handleBootstrap(request, env) {
     warning: "This plaintext API key is returned once. Store it in an approved secret manager.",
     organization_id: organizationId,
     scopes,
+    subject_id: subjectId,
+    subject_type: subjectType,
     issuer_key: publicJwk,
   }, 201);
 }
