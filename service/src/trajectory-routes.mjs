@@ -4,7 +4,7 @@ import {
   validateDelegationProvenanceRecord,
 } from "./trajectory-validation.mjs";
 import { digestCanonicalValue } from "./canonical.mjs";
-import { randomId, sha256Text } from "./crypto.mjs";
+import { randomId, randomToken, sha256Text } from "./crypto.mjs";
 
 function fail(status, code, message, details) {
   const error = new Error(message);
@@ -243,17 +243,44 @@ export async function authorizeTrajectoryAction(request, env) {
     }
   };
   const createdAt = isoNow();
-  await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
-    decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(snapshot),createdAt
-  ).run();
+  let executionPermit = null;
+  if (evaluated.permit_issuance_eligible && decision.permit) {
+    executionPermit = randomToken("tg_permit");
+    const tokenHash = await sha256Text(executionPermit);
+    const permitId = decision.permit.permit_id;
+    const permitEventId = randomId("tg_permit_event");
+    const permitEvent = {
+      event_id:permitEventId,permit_id:permitId,event_type:"ISSUED",
+      actor_id:actor.key_prefix,occurred_at:createdAt,reason_code:"AUTHORIZATION_ALLOW",
+      decision_id:decisionId,request_digest:evaluated.request_digest
+    };
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
+        decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest,decision.decision,JSON.stringify(snapshot),createdAt
+      ),
+      env.DB.prepare("INSERT INTO trajectory_permits (permit_id, organization_id, decision_id, token_hash, request_digest, state, issued_at, expires_at, claimed_at) VALUES (?, ?, ?, ?, ?, 'ISSUED', ?, ?, NULL)").bind(
+        permitId,actor.organization_id,decisionId,tokenHash,evaluated.request_digest,createdAt,decision.permit.expires_at
+      ),
+      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) VALUES (?, ?, 'ISSUED', ?, ?, 'AUTHORIZATION_ALLOW', ?)").bind(
+        permitEventId,permitId,actor.key_prefix,createdAt,JSON.stringify(permitEvent)
+      )
+    ]);
+  } else {
+    await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
+      decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(snapshot),createdAt
+    ).run();
+  }
   return response(request, env, {
     decision,
     request_digest:evaluated.request_digest,
     permit_issuance_eligible:evaluated.permit_issuance_eligible,
-    execution_authority:"NOT_ISSUED",
+    execution_authority:executionPermit ? "ISSUED_UNCLAIMED" : "NOT_ISSUED",
+    execution_permit:executionPermit,
+    permit_warning:executionPermit ? "This opaque permit is returned once. It is short-lived, action-bound, and one-use. Claim it immediately before provider submission; it is not proof that a provider executed the action." : null,
     confirmation_required:decision.decision === "REQUIRE_CONFIRMATION",
     confirmation_endpoint:decision.decision === "REQUIRE_CONFIRMATION" ? "/v1/trajectory/decisions/"+decisionId+"/confirm" : null,
-    execution_boundary:"This decision is an evaluation record only. No execution token is issued and no external action may be performed on its basis."
+    claim_endpoint:executionPermit ? "/v1/trajectory/permits/claim" : null,
+    execution_boundary:"A permit claim is a pre-provider control only. This service does not invoke or verify an external provider."
   },201);
 }
 
