@@ -181,7 +181,7 @@ No production D1 migration, Worker deployment, runtime issuer-secret verificatio
 4. **Context constraints:** any DPR with context constraints is rejected because no trusted context-evidence registry exists.
 5. **Adversarial coverage:** execute all 62 scenarios in `fixtures/trajectory-governance-cases.v0.1.json`; leave statuses NOT_EXECUTED until automated assertions actually run. Add remote D1 concurrency, organization-isolation, duplicate/conflicting lifecycle, stale confirmation, and provider race tests.
 6. **Independent assurance:** no external security review, independent pilot, inter-rater study, or conformance assessment has been completed.
-7. **Production operations:** verify production database identity, migration history, Worker deployment, issuer key custody/rotation, live smoke tests, backup restoration, retention, incident response, and remedy ownership.
+7. **Production operations:** verify production database identity, migration history, Worker deployment, issuer key custody/rotation, live smoke tests, backup restoration, retention, incident response, and remedy ownership. The bootstrap credential is single-use and scoped key creation/inventory/revocation are implemented; an automated break-glass recovery path if every administrative key is lost is not implemented.
 
 ## 9. Release decision
 
