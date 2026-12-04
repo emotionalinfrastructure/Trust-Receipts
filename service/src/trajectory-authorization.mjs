@@ -184,6 +184,7 @@ function validateAction(record, action, contextResults) {
   const scope = record.scope ?? {};
   const failures = [];
   const actionType = action.action_type;
+  if (action.delegate_id !== record.delegate?.delegate_id) failures.push("DELEGATE_IDENTITY_MISMATCH");
   const target = action.target;
   const recipient = action.recipient ?? null;
   const purposeCode = action.purpose_code;
@@ -285,6 +286,7 @@ export async function evaluateTrajectoryAuthorization({
   try {
     requestDigest = await digestCanonicalValue({
       delegation_record_id: record?.record_id ?? null,
+      delegate_id: actionDescriptor.delegate_id ?? null,
       action_id: actionDescriptor.action_id ?? null,
       action_type: actionDescriptor.action_type ?? null,
       target: actionDescriptor.target ?? null,
