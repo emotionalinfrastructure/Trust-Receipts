@@ -124,7 +124,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, and a
     parameters:{format:"draft-summary"}
   };
   const digest = await digestCanonicalValue({
-    delegation_record_id:record.record_id,action_id:action.action_id,action_type:action.action_type,
+    delegation_record_id:record.record_id,delegate_id:action.delegate_id,action_id:action.action_id,action_type:action.action_type,
     target:action.target,recipient:action.recipient,purpose_code:action.purpose_code,
     consequence_class:action.consequence_class,parameters:action.parameters
   });
