@@ -991,9 +991,24 @@
                 "trajectory:lifecycle:write",
                 "trajectory:lifecycle:admin",
                 "trajectory:authorize",
-                "admin:*"
+                "admin:*",
+                "trajectory:permits:claim"
               ]
             }
+          },
+          "subject_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Stable identity bound to this API credential. Required for delegated-agent authorization and permit claim."
+          },
+          "subject_type": {
+            "enum": [
+              "delegate",
+              "human",
+              "organization",
+              "administrator"
+            ]
           }
         }
       },
