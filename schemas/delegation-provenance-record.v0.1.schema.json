@@ -227,7 +227,8 @@
         "denied_resources",
         "allowed_recipients",
         "denied_recipients",
-        "max_consequence_class"
+        "max_consequence_class",
+        "context_constraints"
       ],
       "properties": {
         "allowed_actions": {
@@ -290,6 +291,18 @@
             "C2",
             "C3"
           ]
+        },
+        "context_constraints": {
+          "type": "array",
+          "description": "References to versioned, machine-readable context constraints that further limit when this grant may be exercised. Empty means no additional context constraints are declared.",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z][a-zA-Z0-9._:-]{1,127}$"
+          },
+          "uniqueItems": true,
+          "maxItems": 64
         }
       }
     },
