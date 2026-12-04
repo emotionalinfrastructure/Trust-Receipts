@@ -156,44 +156,60 @@ export async function appendDelegationLifecycleEvent(request, env, recordId) {
   const previous = await getLifecycle(env, actor.organization_id, recordId);
   if (previous.some(item => item.event_id === event.event_id)) fail(409, "DUPLICATE_LIFECYCLE_EVENT", "Lifecycle event ID already exists.");
   if (previous.some(item => item.event_type === "CORRECTION_RECORDED" || event.event_type === "CORRECTION_RECORDED")) fail(409, "CORRECTION_WORKFLOW_REQUIRED", "Correction events require a supersession workflow and are not accepted by this endpoint.");
-  const latestEffective = previous.reduce((max,item) => Math.max(max,Date.parse(item.effective_at)), Date.parse(stored.record.issued_at));
-  if (Date.parse(event.effective_at) < latestEffective) fail(409, "BACKDATED_LIFECYCLE_EVENT", "Backdated lifecycle events require a governed correction workflow.");
-  let state = "pending";
-  const recordExpiry = stored.record.temporal.expires_at ? Date.parse(stored.record.temporal.expires_at) : null;
-  if (recordExpiry !== null && Date.now() >= recordExpiry) state = "expired";
-  for (const item of previous) {
-    if (item.event_type === "ACTIVATED" && state === "pending") state = "active";
-    else if (item.event_type === "SUSPENDED" && state === "active") state = "suspended";
-    else if (item.event_type === "SUSPENSION_LIFTED" && state === "suspended") state = "active";
-    else if (item.event_type === "REVOKED") state = "revoked";
-    else if (item.event_type === "EXPIRY_OBSERVED") state = "expired";
+
+  const head = await env.DB.prepare(
+    "SELECT version, state, last_effective_at, last_event_id FROM trajectory_lifecycle_heads WHERE organization_id = ? AND delegation_record_id = ?"
+  ).bind(actor.organization_id,recordId).first();
+  if (!head) fail(409, "LIFECYCLE_HEAD_UNAVAILABLE", "The lifecycle concurrency-control head is missing; this DPR cannot be changed.");
+  if (Date.parse(event.effective_at) < Date.parse(head.last_effective_at)) {
+    fail(409, "BACKDATED_LIFECYCLE_EVENT", "Backdated lifecycle events require a governed correction workflow.");
   }
-  if (event.event_type === "ACTIVATED" && recordExpiry !== null && Date.parse(event.effective_at) >= recordExpiry) fail(409, "ACTIVATION_AFTER_EXPIRY", "An expired delegation cannot be activated.");
-  if (event.event_type === "EXPIRY_OBSERVED" && (recordExpiry === null || Date.now() < recordExpiry || Date.parse(event.effective_at) < recordExpiry)) fail(409, "EXPIRY_NOT_ESTABLISHED", "Expiry observation requires a reached DPR expiry timestamp.");
-  const transitions = { ACTIVATED: ["pending"], SUSPENDED: ["active"], SUSPENSION_LIFTED: ["suspended"], REVOKED: ["active","suspended"], EXPIRY_OBSERVED: ["active","suspended"] };
-  if (!transitions[event.event_type]?.includes(state)) fail(409, "INVALID_LIFECYCLE_TRANSITION", "Event is not valid from lifecycle state " + state + ".");
+
+  const recordExpiry = stored.record.temporal.expires_at ? Date.parse(stored.record.temporal.expires_at) : null;
+  if (event.event_type === "ACTIVATED" && recordExpiry !== null && Date.parse(event.effective_at) >= recordExpiry) {
+    fail(409, "ACTIVATION_AFTER_EXPIRY", "An expired delegation cannot be activated.");
+  }
+  if (event.event_type === "EXPIRY_OBSERVED" &&
+      (recordExpiry === null || Date.now() < recordExpiry || Date.parse(event.effective_at) < recordExpiry)) {
+    fail(409, "EXPIRY_NOT_ESTABLISHED", "Expiry observation requires a reached DPR expiry timestamp.");
+  }
+
+  const transitions = {
+    ACTIVATED:["pending"],
+    SUSPENDED:["active"],
+    SUSPENSION_LIFTED:["suspended"],
+    REVOKED:["active","suspended"],
+    EXPIRY_OBSERVED:["active","suspended"]
+  };
+  if (!transitions[event.event_type]?.includes(head.state)) {
+    fail(409, "INVALID_LIFECYCLE_TRANSITION", "Event is not valid from lifecycle state " + head.state + ".");
+  }
+  const nextState = {
+    ACTIVATED:"active",
+    SUSPENDED:"suspended",
+    SUSPENSION_LIFTED:"active",
+    REVOKED:"revoked",
+    EXPIRY_OBSERVED:"expired"
+  }[event.event_type];
   const digest = await digestCanonicalValue(event);
   const createdAt = isoNow();
-  const expectedVersion = Number(stored.lifecycle_version ?? 0);
-  const nextVersion = expectedVersion + 1;
-  let batch;
-  try {
-    batch = await env.DB.batch([
-      env.DB.prepare("UPDATE trajectory_dprs SET lifecycle_version = lifecycle_version + 1 WHERE organization_id = ? AND record_id = ? AND lifecycle_version = ?").bind(
-        actor.organization_id,recordId,expectedVersion
-      ),
-      env.DB.prepare("INSERT INTO trajectory_lifecycle_events (event_id, organization_id, delegation_record_id, event_type, occurred_at, effective_at, actor_id, actor_type, authority_reference, reason_code, evidence_references_json, event_digest, event_json, created_at, state_version) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, lifecycle_version FROM trajectory_dprs WHERE organization_id = ? AND record_id = ? AND lifecycle_version = ?").bind(
-        event.event_id,actor.organization_id,recordId,event.event_type,event.occurred_at,event.effective_at,event.actor.actor_id,event.actor.actor_type,event.authority_reference,event.reason_code,JSON.stringify(event.evidence_references),digest,JSON.stringify(event),createdAt,actor.organization_id,recordId,nextVersion
-      )
-    ]);
-  } catch (error) {
-    if (String(error?.message ?? "").includes("UNIQUE constraint failed")) {
-      fail(409, "LIFECYCLE_CONCURRENT_MODIFICATION", "Another lifecycle event committed at the same state version. Reload the current state before retrying.");
-    }
-    throw error;
-  }
-  if ((batch?.[0]?.meta?.changes ?? 0) !== 1 || (batch?.[1]?.meta?.changes ?? 0) !== 1) {
-    fail(409, "LIFECYCLE_CONCURRENT_MODIFICATION", "Lifecycle state changed while this event was being committed. Reload the current state before retrying.");
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE trajectory_lifecycle_heads SET version = version + 1, state = ?, last_effective_at = ?, last_event_id = ?, updated_at = ? WHERE organization_id = ? AND delegation_record_id = ? AND version = ? AND state = ? AND last_effective_at = ?"
+    ).bind(nextState,event.effective_at,event.event_id,createdAt,actor.organization_id,recordId,head.version,head.state,head.last_effective_at),
+    env.DB.prepare(
+      "INSERT INTO trajectory_lifecycle_events (event_id, organization_id, delegation_record_id, event_type, occurred_at, effective_at, actor_id, actor_type, authority_reference, reason_code, evidence_references_json, event_digest, event_json, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM trajectory_lifecycle_heads WHERE organization_id = ? AND delegation_record_id = ? AND version = ? AND last_event_id = ?)"
+    ).bind(
+      event.event_id,actor.organization_id,recordId,event.event_type,event.occurred_at,event.effective_at,
+      event.actor.actor_id,event.actor.actor_type,event.authority_reference,event.reason_code,
+      JSON.stringify(event.evidence_references),digest,JSON.stringify(event),createdAt,
+      actor.organization_id,recordId,head.version+1,event.event_id
+    )
+  ]);
+  const headChanged = results?.[0]?.meta?.changes ?? 0;
+  const eventInserted = results?.[1]?.meta?.changes ?? 0;
+  if (headChanged !== 1 || eventInserted !== 1) {
+    fail(409, "LIFECYCLE_CONCURRENT_MODIFICATION", "Another lifecycle transition changed the delegation head. Reload the current lifecycle and retry only after re-evaluation.");
   }
   return response(request, env, { record_id:recordId, event_id:event.event_id, event_type:event.event_type, event_digest:digest, state_version:nextVersion, created_at:createdAt },201);
 }
