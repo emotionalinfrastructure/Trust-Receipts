@@ -19,7 +19,7 @@ const keys = [
   {name:"delegate",prefix:"ci-delegate-001",scopes:["trajectory:authorize","trajectory:permits:claim"],subjectId:fixture.delegation.delegate.delegate_id,subjectType:"delegate"},
   {name:"principal",prefix:"ci-principal-001",scopes:["trajectory:confirm"],subjectId:fixture.delegation.principal.principal_id,subjectType:"organization"}
 ];
-const quote = (value) => "'" + String(value ?? "").replaceAll("'","''") + "'";
+const quote = (value) => value === null || value === undefined ? "NULL" : "'" + String(value).replaceAll("'","''") + "'";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 function runWrangler(args) {
   const result = spawnSync("npx",["--yes","wrangler@4.112.0",...args,"--config","wrangler.toml"],{encoding:"utf8",timeout:120000});
