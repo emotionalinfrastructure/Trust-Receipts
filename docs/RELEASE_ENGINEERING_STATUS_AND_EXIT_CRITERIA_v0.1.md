@@ -159,3 +159,24 @@ Operational-service workflow [47426396549](https://github.com/emotionalinfrastru
 The synthetic DPR now enters with `authority_source.validation_status = pending`. A separate synthetic authority-validation event records a distinct validator key prefix, evidence reference, validation basis, timestamp, and outcome. The demo runner derives the evaluator's validation-status input from that event and rejects a matching submitter/validator key prefix. This demonstrates the separation of submitted authority claims from a separate validation attestation; it does not establish a real authenticated validator identity or persisted production attestation.
 
 The candidate-implementation workflow was cancelled during the sequence of branch updates and has not been confirmed green on this head. The operational-service workflow is green; full repository validation remains pending.
+
+
+## 2026-12-04 — authenticated runtime workflow increment
+
+The Worker now has authenticated, organization-scoped routes for:
+- DPR submission as pending authority validation;
+- DPR retrieval;
+- separate authority attestation by a different API key;
+- append-only lifecycle event ingestion with explicit administrator identity and lifecycle transition checks;
+- authorization evaluation using DPR ancestry, stored authority attestations, and stored lifecycle events;
+- immutable decision persistence.
+
+The OpenAPI contract and validator include these routes. Scope separation is explicit. The action descriptor now requires the delegate identity to match the DPR delegate, and that identity is included in the canonical action digest. Lifecycle ingestion rejects principal-actor claims because principal-to-API-key identity binding is not implemented. It rejects future-effective/backdated/correction events and refuses activation after expiry.
+
+The new route tests exercise a full synthetic sequence: create DPR, validate authority using a distinct key, append administrator activation, evaluate an action with matching delegate identity and action-bound confirmation, and persist an ALLOW decision. Negative tests cover self-validation, principal impersonation, missing authority attestation, expiry, body size, and Worker route/CORS dispatch.
+
+**Critical boundary:** This increment does not issue an opaque permit token and does not invoke a provider. The decision response explicitly returns `execution_authority: NOT_ISSUED`. A persisted ALLOW is a governance evaluation record only. It must not be treated as permission to execute an external action.
+
+### Verification
+
+A previous workflow run on commit `9a80e88bdb4adc68a43e1129ec9912d1cbb51eef` completed configuration validation, OpenAPI validation, Node tests, clean-local D1 migrations, and the synthetic demo successfully; Worker dry-run bundling was still in progress at the last check. Subsequent changes added delegate-identity binding and expiry transition checks, so a fresh green run on the latest branch head remains required before treating the increment as fully verified.
