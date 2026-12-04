@@ -84,6 +84,9 @@ class MemoryD1 {
         return null;
       },
       async all() {
+        if (sql.includes("FROM trajectory_permit_lifecycle_bindings")) {
+          return { results: db.permitLifecycleBindings.filter(x => x.organization_id === values[0] && x.permit_id === values[1]).map(x => ({delegation_record_id:x.delegation_record_id,lifecycle_version:x.lifecycle_version})) };
+        }
         if (sql.includes("FROM trajectory_lifecycle_events")) {
           return { results: db.lifecycle.filter(x => x.organization_id === values[0] && x.delegation_record_id === values[1]).sort((a,b)=>a.effective_at.localeCompare(b.effective_at)||a.occurred_at.localeCompare(b.occurred_at)||a.event_id.localeCompare(b.event_id)).map(x=>({event_json:x.event_json})) };
         }
