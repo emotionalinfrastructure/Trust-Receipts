@@ -300,6 +300,19 @@ export async function authorizeTrajectoryAction(request, env) {
         permitEvent.event_id,decision.permit.permit_id,actor.key_prefix,createdAt,permitEvent.event_json
       )
     );
+    if (confirmationEventId) {
+      const consumptionId = randomId("tg_confirmation_consumed");
+      const consumption = {
+        event_id:consumptionId,
+        confirmation_event_id:confirmationEventId,
+        decision_id:decisionId,
+        permit_id:decision.permit.permit_id,
+        consumed_at:createdAt
+      };
+      statements.push(env.DB.prepare("INSERT INTO trajectory_confirmation_consumption_events (event_id, organization_id, confirmation_event_id, decision_id, permit_id, consumed_at, event_json) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(
+        consumptionId,actor.organization_id,confirmationEventId,decisionId,decision.permit.permit_id,createdAt,JSON.stringify(consumption)
+      ));
+    }
   }
   try {
     await env.DB.batch(statements);
