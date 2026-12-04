@@ -142,6 +142,9 @@ class MemoryD1 {
           db.confirmationConsumptions.push({event_id,organization_id,confirmation_event_id,decision_id,permit_id,consumed_at,event_json});
         } else if (sql.includes("INSERT INTO trajectory_permits")) {
           const [permit_id,organization_id,decision_id,token_hash,request_digest,issued_at,expires_at] = values;
+          if ([...db.permits.values()].some(item => item.organization_id===organization_id && item.request_digest===request_digest && ["ISSUED","CLAIMED"].includes(item.state))) {
+            throw new Error("UNIQUE constraint failed: trajectory_permits.organization_id, trajectory_permits.request_digest");
+          }
           db.permits.set(permit_id,{permit_id,organization_id,decision_id,token_hash,request_digest,state:"ISSUED",issued_at,expires_at,claimed_at:null});
         } else if (sql.includes("INSERT INTO trajectory_permit_lifecycle_bindings")) {
           const [permit_id,organization_id,delegation_record_id,lifecycle_version] = values;
@@ -323,6 +326,29 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal((await readJson(confirmationReplay)).error.code,"CONFIRMATION_ALREADY_CONSUMED");
 });
 
+
+test("the same action digest cannot receive a second active or claimed permit", async () => {
+  const {env,tokens,req,record} = await setup();
+  record.constraints.human_confirmation_required = false;
+  await createDelegation(req(tokens.submitter,{record}),env);
+  await validateDelegationAuthority(req(tokens.validator,{outcome:"validated",evidence_reference:"evidence:authority",validation_basis:"Reviewed authority."}),env,record.record_id);
+  const now = new Date().toISOString();
+  await appendDelegationLifecycleEvent(req(tokens.admin,{
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"activate-idempotency",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,occurred_at:now,effective_at:now,
+    actor:{actor_id:"prefix-admin",actor_type:"authorized_administrator"},
+    authority_reference:"authority:admin",reason_code:"DPR_ACTIVATED",evidence_references:["evidence:activation"]
+  }),env,record.record_id);
+  const action = {action_id:"action-idempotent",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{format:"draft"}};
+  const payload = {delegation_record_id:record.record_id,action,policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}};
+  const first = await authorizeTrajectoryAction(req(tokens.evaluator,payload),env);
+  assert.equal(first.status,201);
+  assert.equal((await readJson(first)).decision.decision,"ALLOW");
+  const replay = await invoke(authorizeTrajectoryAction,req(tokens.evaluator,payload),env);
+  assert.equal(replay.status,409);
+  assert.equal((await readJson(replay)).error.code,"ACTION_PERMIT_ALREADY_ISSUED");
+  assert.equal(db.permits.size,1);
+});
 
 test("permit is revoked when delegation is revoked before claim", async () => {
   const {env,tokens,req,record,db} = await setup();
