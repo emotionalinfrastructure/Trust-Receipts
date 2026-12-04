@@ -6,6 +6,21 @@ const fixtureUrl = new URL("../examples/trajectory-sales-demo.json", import.meta
 const fixture = JSON.parse(await readFile(fixtureUrl, "utf8"));
 const now = fixture.evaluated_at;
 
+function authorityStatusMap(record, data) {
+  const events = data.authority_validation_events
+    .filter((event) => event.delegation_record_id === record.record_id)
+    .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at));
+  const latest = events.at(-1);
+  if (!latest) return { [record.record_id]: "pending" };
+  if (latest.validator_key_prefix === data.submitted_by_key_prefix) {
+    throw new Error("DPR submitter cannot validate their own authority source.");
+  }
+  if (!["validated", "invalid"].includes(latest.outcome)) {
+    throw new Error("Authority validation event has an unsupported outcome.");
+  }
+  return { [record.record_id]: latest.outcome };
+}
+
 function revokedEvents(events, recordId) {
   const activation = events.find((event) => event.delegation_record_id === recordId);
   return [
@@ -29,7 +44,7 @@ for (const scenario of fixture.scenarios) {
     : fixture.lifecycle_events;
   const base = {
     record: fixture.delegation,
-    authorityValidationStatuses: { [fixture.delegation.record_id]: "validated" },
+    authorityValidationStatuses: authorityStatusMap(fixture.delegation, fixture),
     lifecycleEvents: events,
     action: scenario.action,
     policy: fixture.policy,
@@ -77,6 +92,7 @@ console.log(JSON.stringify({
   dataset: "trajectory-sales-demo",
   data_classification: fixture.demo_notice,
   policy: fixture.policy,
+  authority_validation: fixture.authority_validation_events.map(({ event_id, delegation_record_id, outcome, validator_key_prefix, evidence_reference, occurred_at }) => ({ event_id, delegation_record_id, outcome, validator_key_prefix, evidence_reference, occurred_at })),
   scenario_count: results.length,
   passed: results.length,
   failed: 0,
