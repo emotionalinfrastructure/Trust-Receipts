@@ -207,7 +207,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal(db.decisions.length,2);
   assert.equal(db.decisions[1].decision,"ALLOW");
 
-  const claimed = await claimTrajectoryPermit(req(tokens.claimer,{
+  const claimed = await invoke(claimTrajectoryPermit,req(tokens.claimer,{
     execution_permit:body.execution_permit,request_digest:body.request_digest
   }),env);
   const claimBody = await readJson(claimed);
