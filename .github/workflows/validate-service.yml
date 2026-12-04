@@ -43,6 +43,9 @@ jobs:
       - name: Apply all D1 migrations to a clean local database
         run: npm run db:migrate:local
 
+      - name: Exercise authenticated routes and concurrent permit claim against local D1
+        run: npm run test:d1:trajectory
+
       - name: Execute Trajectory Governance sales demonstration
         run: npm run demo:trajectory
 
