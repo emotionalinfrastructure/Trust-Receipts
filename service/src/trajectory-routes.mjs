@@ -132,16 +132,14 @@ export async function appendDelegationLifecycleEvent(request, env, recordId) {
   const errors = validateDelegationLifecycleEvent(event);
   if (errors.length) fail(422, "LIFECYCLE_EVENT_INVALID", "Lifecycle event is structurally invalid.", errors);
   if (event.delegation_record_id !== recordId) fail(422, "LIFECYCLE_RECORD_MISMATCH", "Event record ID does not match the route.");
-  if (event.actor.actor_type === "principal") {
-    if (event.actor.actor_id !== stored.record.principal.principal_id) fail(403, "LIFECYCLE_ACTOR_MISMATCH", "Principal event actor must match the DPR principal.");
-  } else if (event.actor.actor_type === "authorized_administrator") {
-    if (!actor.scopes.includes("trajectory:lifecycle:admin") && !actor.scopes.includes("admin:*")) fail(403, "ADMIN_LIFECYCLE_SCOPE_REQUIRED", "Administrative lifecycle changes require the separate admin scope.");
-    if (event.actor.actor_id !== actor.key_prefix) fail(403, "LIFECYCLE_ACTOR_MISMATCH", "Administrative actor ID must match the authenticated API key prefix.");
-  } else {
-    fail(403, "LIFECYCLE_ACTOR_NOT_AUTHORIZED", "This endpoint accepts principal or explicitly scoped administrator events only.");
+  if (event.actor.actor_type !== "authorized_administrator") {
+    fail(403, "LIFECYCLE_ACTOR_NOT_AUTHORIZED", "This endpoint currently accepts only explicitly scoped administrator events. Principal identity binding is not implemented.");
   }
+  if (!actor.scopes.includes("trajectory:lifecycle:admin") && !actor.scopes.includes("admin:*")) fail(403, "ADMIN_LIFECYCLE_SCOPE_REQUIRED", "Administrative lifecycle changes require the separate admin scope.");
+  if (event.actor.actor_id !== actor.key_prefix) fail(403, "LIFECYCLE_ACTOR_MISMATCH", "Administrative actor ID must match the authenticated API key prefix.");
   const now = Date.now();
   if (Date.parse(event.occurred_at) > now + 30000) fail(422, "EVENT_FROM_FUTURE", "Lifecycle event occurred_at cannot be in the future.");
+  if (Date.parse(event.effective_at) > now + 30000) fail(422, "FUTURE_EFFECTIVE_EVENT_UNSUPPORTED", "Future-effective lifecycle events require a separately scheduled activation workflow.");
   if (Date.parse(event.effective_at) < Date.parse(stored.record.issued_at)) fail(422, "EVENT_PREDATES_DPR", "Lifecycle event cannot predate the DPR issuance.");
   const previous = await getLifecycle(env, actor.organization_id, recordId);
   if (previous.some(item => item.event_id === event.event_id)) fail(409, "DUPLICATE_LIFECYCLE_EVENT", "Lifecycle event ID already exists.");
