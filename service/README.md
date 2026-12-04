@@ -272,7 +272,7 @@ The Worker now exposes organization-scoped Trajectory Governance endpoints. API 
 | `GET /v1/trajectory/delegations/{record_id}` | `trajectory:dprs:read` | Read the DPR, authority attestation state, and lifecycle events |
 | `POST /v1/trajectory/delegations/{record_id}/authority-validation` | `trajectory:authority:validate` | Record a separate validator's decision; submitter key is rejected |
 | `POST /v1/trajectory/delegations/{record_id}/lifecycle-events` | `trajectory:lifecycle:write` and `trajectory:lifecycle:admin` | Append authorized administrator lifecycle events |
-| `POST /v1/trajectory/authorize` | `trajectory:authorize` | Load persisted evidence, evaluate an action, and persist the decision |
+| `POST /v1/trajectory/authorize` | `trajectory:authorize` | Load persisted evidence, evaluate an action, persist the decision, and issue an opaque permit only for ALLOW |\n| `POST /v1/trajectory/decisions/{decision_id}/confirm` | `trajectory:confirm` | Record principal-bound human confirmation for the exact action digest and recipient |\n| `POST /v1/trajectory/permits/claim` | `trajectory:permits:claim` | Revalidate current evidence and atomically consume a one-use permit before provider submission |
 
 The API contract is in `openapi.json`. Bootstrap scope values are validated against the supported scope list.
 
@@ -283,7 +283,7 @@ The API contract is in `openapi.json`. Bootstrap scope values are validated agai
 - Lifecycle ingestion currently accepts explicitly scoped administrator events only. Principal-to-API-key identity binding is not implemented, so a client cannot safely assert a principal identity merely by placing it in an event.
 - Backdated, future-effective, duplicate, invalid-transition, and correction events are rejected. A governed correction/supersession workflow is not implemented.
 - Policy ID/version in an authorization request are caller-declared identifiers. A centrally administered policy registry and signed policy versioning are not yet implemented.
-- Authorization decisions are persisted per organization. `ALLOW` means the supplied action passed the current evaluator checks; it is not an execution capability. The action descriptor must include `delegate_id`, which must match the persisted DPR delegate and is included in the canonical request digest to prevent actor substitution.
-- No opaque execution token is issued by these endpoints, no permit-claim route exists yet, and no external provider is called. Integrators must not execute an action solely because the API returns `ALLOW`.
+- Authorization decisions are persisted per organization. `ALLOW` issues a short-lived opaque permit that is returned once. The permit must be claimed using a separate delegate-bound key; claim revalidates the current delegation chain, authority, lifecycle, confirmation, and action digest before atomically transitioning the permit to CLAIMED. The action descriptor must include `delegate_id`, which must match the persisted DPR delegate and is included in the canonical request digest to prevent actor substitution.
+- No external provider is called or verified. A successful claim is a pre-provider control only; the integrating system must submit only the exact action bound to the claimed digest and separately record the provider outcome. This service does not yet mediate or verify provider execution.
 
 The route tests exercise DPR intake, distinct authority attestation, administrator lifecycle activation, persisted ALLOW/INDETERMINATE decisions, submitter/validator separation, and rejection of principal impersonation. Clean D1 migration and Worker bundling are separately checked by CI.
