@@ -119,6 +119,28 @@ The authorization-decision schema has been revised so that:
 
 This adopts a strict interpretation: **ALLOW in this record means execution-bound authorization, not merely a preliminary eligibility assessment.** If the implementation needs a preflight result, it must represent that as a distinct stage or record rather than a final ALLOW permit.
 
-The Python contract suite has been revised to include negative tests for missing permits, missing revalidation, unperformed revalidation, unknown revocation state, and permits attached to non-ALLOW decisions. It also checks the new context_constraints requirement, activation event, 62-scenario catalog integrity, canonical mappings, and execution-outcome vocabulary. The first two CI executions each ran 30 tests with 29 passing and one catalog result-kind classification failure; both classification defects have been corrected in the branch, but a passing rerun is still required.
+The Python contract suite has been revised to include negative tests for missing permits, missing revalidation, unperformed revalidation, unknown revocation state, and permits attached to non-ALLOW decisions. It also checks the new context_constraints requirement, activation event, 62-scenario catalog integrity, canonical mappings, and execution-outcome vocabulary. The first two CI executions each ran 30 tests with 29 passing and one catalog result-kind classification failure. Both classification defects were corrected. Run #189 then completed successfully on Python 3.10 and Python 3.12; the schema validation, contract suite, conformance-vector, example-receipt, and release-verification steps passed. Browser/Python digest parity was skipped in the Python 3.10 job and passed in the Python 3.12 job.
 
-**Observed CI evidence:** GitHub Actions run #182 executed the updated contract suite on Python 3.12. JSON parsing and schema meta-validation steps completed successfully. The suite ran 30 tests: 29 passed and one failed because LFC-054 was classified as an evidence case while its execution flag was intentionally false. The scenario is a lifecycle correction event; its catalog classification was corrected to `result_kind=lifecycle` in commit `ecb759f1c747775c33adb45c88daf70795ad3038`. A second run (#184) on that correction then exposed the same classification defect in EVD-060, which was also incorrectly categorized as an evidence result despite being a non-executing lifecycle-correction test. It was reclassified as `result_kind=lifecycle` in commit `d67bdd957cd8103a07fe71133606cab91d256de3`. Run #185 was cancelled before test execution while subsequent PR updates were being processed. No passing rerun for the latest correction has yet been observed. This is an actual test run with one known catalog-classification failure, not a passing validation claim.
+**Observed CI evidence:** GitHub Actions run #182 executed the updated contract suite on Python 3.12. JSON parsing and schema meta-validation steps completed successfully. The suite ran 30 tests: 29 passed and one failed because LFC-054 was classified as an evidence case while its execution flag was intentionally false. The scenario is a lifecycle correction event; its catalog classification was corrected to `result_kind=lifecycle` in commit `ecb759f1c747775c33adb45c88daf70795ad3038`. A second run (#184) on that correction then exposed the same classification defect in EVD-060, which was also incorrectly categorized as an evidence result despite being a non-executing lifecycle-correction test. It was reclassified as `result_kind=lifecycle` in commit `d67bdd957cd8103a07fe71133606cab91d256de3`. Run #185 was cancelled before test execution while subsequent PR updates were being processed. The corrected catalog was subsequently validated in run #189, which completed successfully on Python 3.10 and Python 3.12. This is an actual test run with one known catalog-classification failure, not a passing validation claim.
+
+
+## 10. Verified CI checkpoint
+
+**GitHub Actions run:** #189  
+**Run ID:** 47417663832  
+**Result:** SUCCESS  
+**Test matrix:** Python 3.10 and Python 3.12
+
+Observed completed steps:
+- Reference implementation installation: passed on both versions.
+- Machine-readable contract parsing: passed on both versions.
+- Trajectory Governance schema and fixture validation: passed on both versions.
+- Contract test module: passed on both versions.
+- Conformance vectors: passed on both versions.
+- Example receipt verification: passed on both versions.
+- Release verification reproduction: passed on both versions.
+- Browser/Python digest parity: skipped in Python 3.10 job; passed in Python 3.12 job.
+
+The suite contains 30 contract tests. These tests validate schema contracts, selected positive/negative record fixtures, and catalog integrity. They do **not** execute all 62 adversarial scenarios, which remain an inventory marked NOT_EXECUTED.
+
+**Updated determination:** Candidate schema and catalog contract suite passes CI on Python 3.10 and 3.12. Runtime extension implementation, full adversarial scenario execution, independent evaluation, and conformance remain outstanding.
