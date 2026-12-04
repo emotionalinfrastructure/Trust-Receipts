@@ -328,7 +328,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
 
 
 test("the same action digest cannot receive a second active or claimed permit", async () => {
-  const {env,tokens,req,record} = await setup();
+  const {env,tokens,req,record,db} = await setup();
   record.constraints.human_confirmation_required = false;
   await createDelegation(req(tokens.submitter,{record}),env);
   await validateDelegationAuthority(req(tokens.validator,{outcome:"validated",evidence_reference:"evidence:authority",validation_basis:"Reviewed authority."}),env,record.record_id);
