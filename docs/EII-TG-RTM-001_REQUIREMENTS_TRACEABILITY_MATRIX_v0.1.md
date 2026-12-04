@@ -339,3 +339,19 @@ Database triggers reject UPDATE/DELETE against DPRs, lifecycle events, authoriza
 GitHub Actions run [47425888860](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47425888860), commit `4b3772df36712d6e22aa2dd8124d4b0c3eafd75e`, completed successfully. It passed candidate configuration validation, OpenAPI validation, all 39 Node tests, clean local D1 migration application, the synthetic three-scenario sales demonstration, and Wrangler dry-run bundling.
 
 This is repository CI evidence only. The local migration is not a production D1 migration; the Worker was not deployed; the Trajectory Governance evaluator is not connected to authenticated API routes or a provider execution boundary. The 62 adversarial catalog scenarios remain NOT_EXECUTED.
+
+
+## 2026-12-04 — authenticated API integration
+
+Implemented in the Worker:
+- `POST /v1/trajectory/delegations`: scoped DPR intake, pending-only authority status, organization-scoped parent lookup, canonical digest persistence.
+- `GET /v1/trajectory/delegations/{record_id}`: organization-scoped DPR, authority status, and lifecycle history.
+- `POST /v1/trajectory/delegations/{record_id}/authority-validation`: separate scope and key-prefix separation from submitter; append-only attestation.
+- `POST /v1/trajectory/delegations/{record_id}/lifecycle-events`: separate admin scope, authenticated admin actor binding, transition checks, append-only persistence.
+- `POST /v1/trajectory/authorize`: D1-backed DPR ancestry, authority state and lifecycle loading; delegate identity included in action digest; immutable decision persistence.
+- OpenAPI and route validator updated to include these paths and scope names.
+- Route-level integration tests use a D1-compatible in-memory test double; clean local D1 migration application remains separately checked by CI.
+
+**Not implemented:** opaque permit issuance, atomic permit claim, pre-provider enforcement, provider adapter, provider outcome reconciliation, centrally administered policy registry, cryptographic verification of external authority evidence, principal-to-API-key identity binding, and correction/supersession workflow.
+
+The 62 adversarial scenario inventory remains NOT_EXECUTED. The route tests cover a bounded set of integration paths and do not change the status of the full catalog.
