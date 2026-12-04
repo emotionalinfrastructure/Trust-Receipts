@@ -69,7 +69,10 @@ The caller supplies the execution permit in `X-Decision-Token` and submits the o
 |---|---|---|---|
 | `GET` | `/health` | Public | Service health response |
 | `GET` | `/.well-known/ai-trust-receipt-keys.json` | Public | Current and retained issuer verification keys |
-| `POST` | `/v1/admin/bootstrap` | Bootstrap bearer secret | Register the issuer key and create the first scoped API key |
+| `POST` | `/v1/admin/bootstrap` | Bootstrap bearer secret | One-time registration of issuer key and initial scoped API key; repeated or concurrent calls return `409 BOOTSTRAP_ALREADY_USED` |
+| `POST` | `/v1/admin/api-keys` | API key with `admin:keys:write` | Create a subject-bound organization API key; plaintext returned once |
+| `GET` | `/v1/admin/api-keys` | API key with `admin:keys:read` | List organization key metadata without hashes or plaintext secrets |
+| `POST` | `/v1/admin/api-keys/{key_prefix}/revoke` | API key with `admin:keys:revoke` | Revoke an active organization API key and append audit evidence |
 | `POST` | `/v1/decisions` | API key with `decisions:evaluate` | Evaluate the pre-execution gate |
 | `POST` | `/v1/decisions/{id}/finalize` | API key with `receipts:finalize` plus decision token | Record the observed terminal outcome |
 | `GET` | `/v1/receipts/{receipt_id}` | Receipt access token or API key with `receipts:read` | Retrieve a receipt, human disclosure, issuer assertion, and revocation state |
