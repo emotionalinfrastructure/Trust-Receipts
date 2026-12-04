@@ -143,7 +143,7 @@ This artifact may be advanced from candidate to controlled baseline only when:
 
 **Determination: INTEGRATED ENGINEERING CANDIDATE — NOT INDEPENDENTLY VALIDATED.**
 
-The repository now contains authenticated Worker routes, D1-backed persistence, a lifecycle-head compare-and-swap, immutable permit lifecycle bindings, action-digest idempotency, and a pre-provider one-use claim. The operational-service workflow verifies 58 Node tests, clean-local D1 migration, authenticated local-D1 integration, concurrent permit claims, duplicate-action rejection, and a three-scenario synthetic evaluator run. The 62-case adversarial catalog remains NOT_EXECUTED; requirement completeness, independent evaluation, production deployment, provider mediation, and conformance remain outstanding. Public claims must preserve these boundaries.
+The repository now contains authenticated Worker routes, D1-backed persistence, a lifecycle-head compare-and-swap, immutable permit lifecycle bindings, action-digest idempotency, and a pre-provider one-use claim. The operational-service workflow verifies 63 Node tests, clean-local D1 migrations through 0008, one-time bootstrap consumption, scoped API-key creation/inventory/revocation, authenticated local-D1 integration, concurrent permit claims, duplicate-action rejection, and a three-scenario synthetic evaluator run. The 62-case adversarial catalog remains NOT_EXECUTED; requirement completeness, independent evaluation, production deployment, provider mediation, and conformance remain outstanding. Public claims must preserve these boundaries.
 
 
 ## 9. Canonical requirement register linkage
@@ -398,21 +398,23 @@ Candidate workflow [47432070373](https://github.com/emotionalinfrastructure/Trus
 
 ## 19. Current verified implementation and evidence — 2026-12-04
 
-**Current status:** 54 proposed normative requirements registered; 62 adversarial scenarios catalogued; 58 Node service tests passed; authenticated Worker/local-D1 integration passed; production deployment and independent conformance remain outstanding.
+**Current status:** 54 proposed normative requirements registered; 62 adversarial scenarios catalogued; 63 Node service tests passed; authenticated Worker/local-D1 integration passed; production deployment and independent conformance remain outstanding.
 
-Operational-service workflow [47431604908](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431604908) completed successfully on commit `91168a058e5c6776623a9fcbf503a401d9a27368`. It passed:
-- 58/58 Node service tests;
+Operational-service workflow [47432861141](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432861141) completed successfully on commit `4b3a0bceed3011c381380d257f55dceec0cc0636`. It passed:
+- 63/63 Node service tests;
 - candidate configuration and OpenAPI validation;
-- clean-local application of D1 migrations 0001–0006;
+- clean-local application of D1 migrations 0001–0008;
 - authenticated DPR intake, independent authority attestation, lifecycle activation, principal confirmation, authorization, and permit issuance against local D1;
 - concurrent claim of the same permit, with exactly one HTTP 201 and one HTTP 409;
+- one-time bootstrap state and concurrent bootstrap replay rejection;
+- scoped API-key creation, inventory, and revocation against local D1 with statuses `[201, 200, 200]`;
 - duplicate authorization for the same organization-scoped action digest rejected as `409 ACTION_PERMIT_ALREADY_ISSUED`;
 - three synthetic sales-evaluator scenarios (one ALLOW, two DENY);
 - CI upload of machine-readable D1 integration and sales demonstration reports;
 - Wrangler Worker dry-run bundling.
 
-The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-18c10721bea234ebaed2a55a64dac8fd241b18ff` (artifact ID `15893597801`; SHA-256 `386eca88dddaff85ae8f8c89e9dea7aaf1f43f462c8291357b14a82d753ff33f`). Its D1 report records claim statuses `[201, 409]` and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
+The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-2a4a0364243db148cb779ef6ed018f489adca531` (artifact ID `15891304829`; SHA-256 `0c341e0e892531808bd6ff0a5ae18421ebc756a742c1cbc3e871b62e205bfdf9`). Its D1 report records claim statuses `[201, 409]` and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
 
 The Python reference workflow [47431454385](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454385) passed on Python 3.10 and Python 3.12 for the candidate schema, fixture, unit-test, conformance-vector, example-receipt, and release-verification steps. No Python reference implementation changes followed that run.
 
-**The 62 adversarial catalog scenarios remain NOT_EXECUTED.** The 58 Node tests and the bounded D1 integration are not substitutes for execution of the full catalog. Cross-process lifecycle stress testing, organization-isolation races, independent security review, external pilot, production D1 migration, production Worker deployment, provider mediation, and provider outcome reconciliation remain outstanding. The permit claim is pre-provider only and does not establish that an external provider received or executed an action.
+**The 62 adversarial catalog scenarios remain NOT_EXECUTED.** The 63 Node tests and the bounded D1 integration are not substitutes for execution of the full catalog. Cross-process lifecycle stress testing, organization-isolation races, independent security review, external pilot, production D1 migration, production Worker deployment, provider mediation, and provider outcome reconciliation remain outstanding. The permit claim is pre-provider only and does not establish that an external provider received or executed an action.
