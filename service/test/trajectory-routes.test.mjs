@@ -50,6 +50,9 @@ class MemoryD1 {
           db.dprs.set(record_id,{record_id,organization_id,schema_version,principal_id,delegate_id,parent_record_id,authority_validation_status:"pending",issued_at,effective_at,expires_at,record_digest,record_json,created_by_key_prefix,created_at});
         } else if (sql.includes("INSERT INTO trajectory_authority_validation_events")) {
           const [event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json] = values;
+          if (db.authority.some(x => x.organization_id === organization_id && x.delegation_record_id === delegation_record_id)) {
+            throw new Error("UNIQUE constraint failed: trajectory_authority_validation_events.organization_id, trajectory_authority_validation_events.delegation_record_id");
+          }
           db.authority.push({event_id,organization_id,delegation_record_id,outcome,validator_key_prefix,evidence_reference,validation_basis,occurred_at,event_json});
         } else if (sql.includes("INSERT INTO trajectory_lifecycle_events")) {
           const [event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at] = values;
@@ -190,4 +193,30 @@ test("Worker dispatch exposes the authenticated DPR create and read routes with 
   const read = await worker.fetch(readRequest,env);
   assert.equal(read.status,200);
   assert.equal((await read.json()).record.record_id,record.record_id);
+});
+
+test("only one initial independent authority attestation can be recorded", async () => {
+  const {env,tokens,req,record} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  const first = await validateDelegationAuthority(req(tokens.validator,{
+    outcome:"validated",evidence_reference:"evidence:authority-review",validation_basis:"Reviewed governing policy."
+  }),env,record.record_id);
+  assert.equal(first.status,201);
+  const second = await invoke(validateDelegationAuthority,req("key-admin",{
+    outcome:"invalid",evidence_reference:"evidence:second-review",validation_basis:"Conflicting review."
+  }),env,record.record_id);
+  assert.equal(second.status,409);
+  assert.equal((await readJson(second)).error.code,"AUTHORITY_ALREADY_ATTESTED");
+});
+
+test("Trajectory Governance request bodies are size-bounded", async () => {
+  const {env,tokens} = await setup();
+  const oversized = new Request("https://api.example/v1/trajectory/delegations",{
+    method:"POST",
+    headers:{authorization:"Bearer "+tokens.submitter,"content-type":"application/json"},
+    body:JSON.stringify({record:"x".repeat(300*1024)})
+  });
+  const result = await invoke(createDelegation,oversized,env);
+  assert.equal(result.status,413);
+  assert.equal((await readJson(result)).error.code,"BODY_TOO_LARGE");
 });
