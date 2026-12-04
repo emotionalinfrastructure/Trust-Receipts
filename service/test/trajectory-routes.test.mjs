@@ -46,9 +46,26 @@ class MemoryD1 {
       this.beforePermitClaim = null;
       hook();
     }
-    const results = [];
-    for (const statement of statements) results.push(await statement.run());
-    return results;
+    const snapshot = {
+      dprs:structuredClone(this.dprs),
+      authority:structuredClone(this.authority),
+      lifecycle:structuredClone(this.lifecycle),
+      lifecycleHeads:structuredClone(this.lifecycleHeads),
+      permitLifecycleBindings:structuredClone(this.permitLifecycleBindings),
+      decisions:structuredClone(this.decisions),
+      confirmations:structuredClone(this.confirmations),
+      permits:structuredClone(this.permits),
+      permitEvents:structuredClone(this.permitEvents),
+      confirmationConsumptions:structuredClone(this.confirmationConsumptions)
+    };
+    try {
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
+      return results;
+    } catch (error) {
+      Object.assign(this,snapshot);
+      throw error;
+    }
   }
   prepare(sql) {
     const db = this;
