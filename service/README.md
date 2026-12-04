@@ -278,7 +278,7 @@ The API contract is in `openapi.json`. Bootstrap scope values are validated agai
 - Lifecycle ingestion currently accepts explicitly scoped administrator events only. Principal-to-API-key identity binding is not implemented, so a client cannot safely assert a principal identity merely by placing it in an event.
 - Backdated, future-effective, duplicate, invalid-transition, and correction events are rejected. A governed correction/supersession workflow is not implemented.
 - Policy ID/version in an authorization request are caller-declared identifiers. A centrally administered policy registry and signed policy versioning are not yet implemented.
-- Authorization decisions are persisted per organization. `ALLOW` means the supplied action passed the current evaluator checks; it is not an execution capability.
+- Authorization decisions are persisted per organization. `ALLOW` means the supplied action passed the current evaluator checks; it is not an execution capability. The action descriptor must include `delegate_id`, which must match the persisted DPR delegate and is included in the canonical request digest to prevent actor substitution.
 - No opaque execution token is issued by these endpoints, no permit-claim route exists yet, and no external provider is called. Integrators must not execute an action solely because the API returns `ALLOW`.
 
 The route tests exercise DPR intake, distinct authority attestation, administrator lifecycle activation, persisted ALLOW/INDETERMINATE decisions, submitter/validator separation, and rejection of principal impersonation. Clean D1 migration and Worker bundling are separately checked by CI.
