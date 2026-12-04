@@ -3,8 +3,8 @@
 **Version:** 0.1 candidate  
 **Audience:** enterprise AI platform, security, risk, and governance teams  
 **Status:** working engineering candidate; not a production service or certified control  
-**Evidence commit:** `0db1dd6be765c1f8324684ecab23feec85c1fcf3`  
-**Verified workflow:** [Operational service 47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) · [Candidate implementation 47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373)
+**Evidence commit:** `d03dce46c2bc10fb8c0999742a63c9c814403b39`  
+**Verified workflow:** [Operational service 47433595990](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433595990) · [Candidate implementation 47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373)
 
 ## Executive summary
 
@@ -44,7 +44,7 @@ The authenticated local-D1 demonstration executes this sequence:
 
 ## Reproducible CI evidence
 
-Operational-service workflow [47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) completed successfully on the evidence commit. It passed:
+Operational-service workflow [47433595990](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433595990) completed successfully on the evidence commit. It passed:
 
 - **63 Node service tests; 0 failures.**
 - Candidate configuration and OpenAPI validation.
@@ -58,7 +58,7 @@ Operational-service workflow [47433082138](https://github.com/emotionalinfrastru
 - Machine-readable CI evidence artifact upload.
 - Wrangler Worker dry-run bundling.
 
-The Python reference workflow [47432916301](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432916301) passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12.
+The Python reference workflow [47433529027](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433529027) passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12.
 
 ### Evaluator demonstration outputs
 
