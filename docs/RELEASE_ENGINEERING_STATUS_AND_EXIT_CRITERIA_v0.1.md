@@ -141,3 +141,12 @@ On commit `007d13d74f39cfc7fac56d0e09b179c309c272d9`, GitHub Actions operational
 A subsequent commit `4b3772df36712d6e22aa2dd8124d4b0c3eafd75e` updated service documentation. Its operational-service workflow is running; its result must be checked before calling the latest branch head green.
 
 This CI result proves the migration applies to a clean local D1 database and the Worker bundles. It does not prove the migration was applied to production D1, that the Worker was deployed, or that the extension is enforced by a live API.
+
+
+### Latest branch-head service verification
+
+The operational-service workflow [47426074108](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47426074108) completed successfully on commit `3511db6162b61b5f543d721b54c2ea4495b6d115`, the branch head at this update. All 39 Node tests passed; candidate configuration and OpenAPI validation passed; all D1 migrations applied to a clean local database; the synthetic sales demo passed; and the Wrangler dry-run bundle passed.
+
+The sales fixture no longer contains the literal `GENERATED_AT_RUNTIME` action-digest placeholder. The runner computes the digest from the evaluated action and supplies it to the confirmation check.
+
+The candidate-implementation workflow is separate and must still complete for full PR validation. No production D1 migration or deployment has occurred.
