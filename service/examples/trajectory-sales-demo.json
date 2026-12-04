@@ -21,7 +21,7 @@
       "policy_id": "internal-knowledge-assistance",
       "policy_version": "2.1",
       "evidence_reference": "demo:evidence:policy-approval-2026-12",
-      "validation_status": "validated"
+      "validation_status": "pending"
     },
     "delegate": {
       "delegate_id": "agent-demo-policy-assistant",
@@ -161,6 +161,18 @@
       "expected": "DENY",
       "revoked": true,
       "confirmation": true
+    }
+  ],
+  "submitted_by_key_prefix": "demo-submit-001",
+  "authority_validation_events": [
+    {
+      "event_id": "evt-sales-demo-authority-validation-001",
+      "delegation_record_id": "dpr-sales-demo-001",
+      "outcome": "validated",
+      "validator_key_prefix": "demo-independent-validator-001",
+      "evidence_reference": "demo:evidence:policy-approval-2026-12",
+      "validation_basis": "Synthetic demonstration: reviewed policy approval evidence and confirmed the stated organizational authority source.",
+      "occurred_at": "2026-12-01T09:05:00.000Z"
     }
   ]
 }
