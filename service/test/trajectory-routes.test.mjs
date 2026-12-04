@@ -223,12 +223,12 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal((await readJson(replay)).error.code,"PERMIT_ALREADY_CONSUMED");
   assert.ok(db.decisions[1].confirmation_event_id);
 
-  const replay = await invoke(authorizeTrajectoryAction,req(tokens.evaluator,{
+  const confirmationReplay = await invoke(authorizeTrajectoryAction,req(tokens.evaluator,{
     delegation_record_id:record.record_id,action,confirmation_decision_id:firstBody.decision.decision_id,
     policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
   }),env);
-  assert.equal(replay.status,409);
-  assert.equal((await readJson(replay)).error.code,"CONFIRMATION_ALREADY_CONSUMED");
+  assert.equal(confirmationReplay.status,409);
+  assert.equal((await readJson(confirmationReplay)).error.code,"CONFIRMATION_ALREADY_CONSUMED");
 });
 
 
