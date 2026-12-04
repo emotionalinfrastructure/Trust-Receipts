@@ -149,7 +149,7 @@ async function readJson(response) { return response.json(); }
 async function invoke(fn, ...args) {
   try { return await fn(...args); }
   catch (error) {
-    return new Response(JSON.stringify({error:{code:error.code ?? "INTERNAL_ERROR",message:error.message}}), {status:error.status ?? 500,headers:{"content-type":"application/json"}});
+    return new Response(JSON.stringify({error:{code:error.code ?? "INTERNAL_ERROR",message:error.message,details:error.details}}), {status:error.status ?? 500,headers:{"content-type":"application/json"}});
   }
 }
 
