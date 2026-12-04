@@ -486,3 +486,45 @@ test("Trajectory Governance request bodies are size-bounded", async () => {
   assert.equal(result.status,413);
   assert.equal((await readJson(result)).error.code,"BODY_TOO_LARGE");
 });
+
+
+test("permit claim loses a concurrent revocation race at the lifecycle-version compare-and-swap", async () => {
+  const {db,env,tokens,req,record} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  await validateDelegationAuthority(req(tokens.validator,{outcome:"validated",evidence_reference:"evidence:authority",validation_basis:"Reviewed authority."}),env,record.record_id);
+  const activation = {
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"activate-atomic-race",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,
+    occurred_at:"2020-01-01T00:00:00.000Z",effective_at:"2020-01-01T00:00:00.000Z",
+    actor:{actor_id:"prefix-admin",actor_type:"authorized_administrator"},
+    authority_reference:"authority:admin",reason_code:"DPR_ACTIVATED",evidence_references:["evidence:activation"]
+  };
+  await appendDelegationLifecycleEvent(req(tokens.admin,activation),env,record.record_id);
+  const action = {action_id:"action-atomic-race",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{format:"draft"}};
+  const pending = await authorizeTrajectoryAction(req(tokens.evaluator,{delegation_record_id:record.record_id,action,policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}}),env);
+  const pendingBody = await readJson(pending);
+  await confirmTrajectoryDecision(req(tokens.principal,{confirmation_reference:"confirmation:atomic-race"}),env,pendingBody.decision.decision_id);
+  const authorized = await authorizeTrajectoryAction(req(tokens.evaluator,{delegation_record_id:record.record_id,action,confirmation_decision_id:pendingBody.decision.decision_id,policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}}),env);
+  const permitBody = await readJson(authorized);
+  assert.equal(permitBody.decision.decision,"ALLOW");
+  const head = db.lifecycleHeads.get("org-test|"+record.record_id);
+  db.beforePermitClaim = () => {
+    const occurredAt = new Date().toISOString();
+    head.version += 1;
+    head.state = "revoked";
+    head.last_effective_at = occurredAt;
+    head.last_event_id = "concurrent-revocation-event";
+    db.lifecycle.push({
+      event_id:"concurrent-revocation-event",organization_id:"org-test",delegation_record_id:record.record_id,
+      event_type:"REVOKED",occurred_at:occurredAt,effective_at:occurredAt,
+      event_json:JSON.stringify({...activation,event_id:"concurrent-revocation-event",event_type:"REVOKED",occurred_at:occurredAt,effective_at:occurredAt,reason_code:"PRINCIPAL_REVOKED"})
+    });
+  };
+  const claim = await invoke(claimTrajectoryPermit,req(tokens.claimer,{
+    execution_permit:permitBody.execution_permit,request_digest:permitBody.request_digest
+  }),env);
+  assert.equal(claim.status,409);
+  assert.equal((await readJson(claim)).error.code,"PERMIT_LIFECYCLE_CHANGED");
+  assert.equal([...db.permits.values()][0].state,"REVOKED");
+  assert.equal(db.permitEvents.at(-1).event_type,"REVOKED");
+});
