@@ -46,6 +46,10 @@ CREATE INDEX IF NOT EXISTS idx_trajectory_confirmation_action
 ALTER TABLE trajectory_authorization_decisions
   ADD COLUMN confirmation_event_id TEXT REFERENCES trajectory_human_confirmation_events (event_id);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_decision_confirmation_once
+  ON trajectory_authorization_decisions (confirmation_event_id)
+  WHERE confirmation_event_id IS NOT NULL;
+
 CREATE TRIGGER IF NOT EXISTS trg_trajectory_confirmations_no_update
 BEFORE UPDATE ON trajectory_human_confirmation_events
 BEGIN
