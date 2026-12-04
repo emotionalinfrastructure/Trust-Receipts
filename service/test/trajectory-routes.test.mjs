@@ -18,6 +18,7 @@ class MemoryD1 {
     this.confirmations = [];
     this.permits = new Map();
     this.permitEvents = [];
+    this.confirmationConsumptions = [];
     this.apiKeys = new Map();
     this.seed = keys;
   }
@@ -84,6 +85,9 @@ class MemoryD1 {
         } else if (sql.includes("INSERT INTO trajectory_human_confirmation_events")) {
           const [event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json] = values;
           db.confirmations.push({event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json});
+        } else if (sql.includes("INSERT INTO trajectory_confirmation_consumption_events")) {
+          const [event_id,organization_id,confirmation_event_id,decision_id,permit_id,consumed_at,event_json] = values;
+          db.confirmationConsumptions.push({event_id,organization_id,confirmation_event_id,decision_id,permit_id,consumed_at,event_json});
         } else if (sql.includes("INSERT INTO trajectory_permits")) {
           const [permit_id,organization_id,decision_id,token_hash,request_digest,issued_at,expires_at] = values;
           db.permits.set(permit_id,{permit_id,organization_id,decision_id,token_hash,request_digest,state:"ISSUED",issued_at,expires_at,claimed_at:null});
@@ -122,7 +126,7 @@ class MemoryD1 {
   }
 }
 async function setup() {
-  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate", evaluatorUnbound:"key-evaluate-unbound", principal:"key-principal", claimer:"key-claimer" };
+  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate", evaluatorUnbound:"key-evaluate-unbound", principal:"key-principal", claimer:"key-claimer", claimerUnbound:"key-claimer-unbound" };
   const scopes = {
     submitter:["trajectory:dprs:write","trajectory:dprs:read","trajectory:authority:validate"],
     validator:["trajectory:authority:validate"],
@@ -130,7 +134,8 @@ async function setup() {
     evaluator:["trajectory:authorize"],
     evaluatorUnbound:["trajectory:authorize"],
     principal:["trajectory:confirm"],
-    claimer:["trajectory:permits:claim"]
+    claimer:["trajectory:permits:claim"],
+    claimerUnbound:["trajectory:permits:claim"]
   };
   const db = new MemoryD1();
   for (const [name,token] of Object.entries(tokens)) {
@@ -209,6 +214,18 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal(db.decisions.length,2);
   assert.equal(db.decisions[1].decision,"ALLOW");
 
+  const wrongDigest = await invoke(claimTrajectoryPermit,req(tokens.claimer,{
+    execution_permit:body.execution_permit,request_digest:"sha256:"+"0".repeat(64)
+  }),env);
+  assert.equal(wrongDigest.status,409);
+  assert.equal((await readJson(wrongDigest)).error.code,"PERMIT_DIGEST_MISMATCH");
+
+  const unboundClaim = await invoke(claimTrajectoryPermit,req(tokens.claimerUnbound,{
+    execution_permit:body.execution_permit,request_digest:body.request_digest
+  }),env);
+  assert.equal(unboundClaim.status,403);
+  assert.equal((await readJson(unboundClaim)).error.code,"DELEGATE_IDENTITY_NOT_BOUND");
+
   const claimRequest = new Request("https://api.example/v1/trajectory/permits/claim", {
     method:"POST",headers:{authorization:"Bearer "+tokens.claimer,"content-type":"application/json"},
     body:JSON.stringify({execution_permit:body.execution_permit,request_digest:body.request_digest})
@@ -220,6 +237,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal(claimBody.provider_execution,"NOT_PERFORMED");
   assert.equal([...db.permits.values()][0].state,"CLAIMED");
   assert.equal(db.permitEvents.length,2);
+  assert.equal(db.confirmationConsumptions.length,1);
 
   const replay = await invoke(claimTrajectoryPermit,req(tokens.claimer,{
     execution_permit:body.execution_permit,request_digest:body.request_digest
