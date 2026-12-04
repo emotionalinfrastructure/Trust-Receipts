@@ -162,6 +162,14 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal(body.execution_authority,"NOT_ISSUED");
   assert.equal(db.decisions.length,2);
   assert.equal(db.decisions[1].decision,"ALLOW");
+  assert.ok(db.decisions[1].confirmation_event_id);
+
+  const replay = await invoke(authorizeTrajectoryAction,req(tokens.evaluator,{
+    delegation_record_id:record.record_id,action,confirmation_decision_id:firstBody.decision.decision_id,
+    policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
+  }),env);
+  assert.equal(replay.status,409);
+  assert.equal((await readJson(replay)).error.code,"CONFIRMATION_ALREADY_CONSUMED");
 });
 
 
