@@ -177,7 +177,7 @@ test("does not allow a child DPR when its parent is absent", async () => {
       delegation_depth: 1,
     },
   });
-  const result = await evaluate({ record: child });
+  const result = await evaluate({ record: child, lifecycleEvents: activeEvent("dpr-child") });
   assert.equal(result.decision.decision, "INDETERMINATE");
   assert.ok(result.decision.reason_codes.includes("PARENT_DPR_NOT_SUPPLIED"));
 });
