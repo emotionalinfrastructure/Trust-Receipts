@@ -209,16 +209,40 @@ export async function authorizeTrajectoryAction(request, env) {
     consequence_class:action.consequence_class ?? null,
     parameters:action.parameters ?? {}
   });
-  const confirmationRow = await env.DB.prepare(
-    "SELECT event_id, action_digest, recipient, confirmation_reference, confirmed_at FROM trajectory_human_confirmation_events WHERE organization_id = ? AND delegation_record_id = ? AND action_digest = ? AND recipient IS ? ORDER BY confirmed_at DESC LIMIT 1"
-  ).bind(actor.organization_id,recordId,requestDigest,action.recipient ?? null).first();
-  const confirmation = confirmationRow ? {
-    status:"confirmed",
-    action_digest:confirmationRow.action_digest,
-    recipient:confirmationRow.recipient,
-    confirmation_reference:confirmationRow.confirmation_reference,
-    confirmed_at:confirmationRow.confirmed_at
-  } : null;
+
+  let confirmation = null;
+  let confirmationEventId = null;
+  if (body.confirmation_decision_id !== undefined) {
+    if (typeof body.confirmation_decision_id !== "string" || !body.confirmation_decision_id) {
+      fail(422, "INVALID_CONFIRMATION_DECISION_ID", "confirmation_decision_id must be a non-empty decision identifier.");
+    }
+    const pendingRow = await env.DB.prepare(
+      "SELECT decision_id, delegation_record_id, decision_json FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?"
+    ).bind(actor.organization_id,body.confirmation_decision_id).first();
+    if (!pendingRow || pendingRow.delegation_record_id !== recordId) {
+      fail(404, "CONFIRMATION_DECISION_NOT_FOUND", "The referenced confirmation decision does not exist for this DPR.");
+    }
+    const pendingSnapshot = JSON.parse(pendingRow.decision_json);
+    const pendingDecision = pendingSnapshot.decision ?? pendingSnapshot;
+    if (pendingDecision.decision !== "REQUIRE_CONFIRMATION" ||
+        pendingDecision.action_binding?.request_digest !== requestDigest ||
+        (pendingDecision.action_binding?.recipient ?? null) !== (action.recipient ?? null)) {
+      fail(409, "CONFIRMATION_DECISION_MISMATCH", "The confirmation decision does not match this action, recipient, or required-confirmation state.");
+    }
+    const confirmationRow = await env.DB.prepare(
+      "SELECT event_id, action_digest, recipient, confirmation_reference, confirmed_at FROM trajectory_human_confirmation_events WHERE organization_id = ? AND delegation_record_id = ? AND decision_id = ? AND action_digest = ? AND recipient IS ? LIMIT 1"
+    ).bind(actor.organization_id,recordId,body.confirmation_decision_id,requestDigest,action.recipient ?? null).first();
+    if (!confirmationRow) fail(409, "PRINCIPAL_CONFIRMATION_NOT_FOUND", "No principal-bound confirmation exists for this decision and exact action.");
+    confirmationEventId = confirmationRow.event_id;
+    confirmation = {
+      status:"confirmed",
+      action_digest:confirmationRow.action_digest,
+      recipient:confirmationRow.recipient,
+      confirmation_reference:confirmationRow.confirmation_reference,
+      confirmed_at:confirmationRow.confirmed_at
+    };
+  }
+
   const decisionId = randomId("tg_decision");
   const evaluated = await evaluateTrajectoryAuthorization({
     record:stored.record,
@@ -239,48 +263,29 @@ export async function authorizeTrajectoryAction(request, env) {
       action,
       policy,
       context_constraint_results:{},
-      confirmation_event_id:confirmationRow?.event_id ?? null
+      confirmation_event_id:confirmationEventId,
+      confirmation_decision_id:body.confirmation_decision_id ?? null
     }
   };
   const createdAt = isoNow();
-  let executionPermit = null;
-  if (evaluated.permit_issuance_eligible && decision.permit) {
-    executionPermit = randomToken("tg_permit");
-    const tokenHash = await sha256Text(executionPermit);
-    const permitId = decision.permit.permit_id;
-    const permitEventId = randomId("tg_permit_event");
-    const permitEvent = {
-      event_id:permitEventId,permit_id:permitId,event_type:"ISSUED",
-      actor_id:actor.key_prefix,occurred_at:createdAt,reason_code:"AUTHORIZATION_ALLOW",
-      decision_id:decisionId,request_digest:evaluated.request_digest
-    };
-    await env.DB.batch([
-      env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
-        decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest,decision.decision,JSON.stringify(snapshot),createdAt
-      ),
-      env.DB.prepare("INSERT INTO trajectory_permits (permit_id, organization_id, decision_id, token_hash, request_digest, state, issued_at, expires_at, claimed_at) VALUES (?, ?, ?, ?, ?, 'ISSUED', ?, ?, NULL)").bind(
-        permitId,actor.organization_id,decisionId,tokenHash,evaluated.request_digest,createdAt,decision.permit.expires_at
-      ),
-      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) VALUES (?, ?, 'ISSUED', ?, ?, 'AUTHORIZATION_ALLOW', ?)").bind(
-        permitEventId,permitId,actor.key_prefix,createdAt,JSON.stringify(permitEvent)
-      )
-    ]);
-  } else {
-    await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
-      decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(snapshot),createdAt
+  try {
+    await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at, confirmation_event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
+      decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(snapshot),createdAt,confirmationEventId
     ).run();
+  } catch (error) {
+    if (confirmationEventId && String(error?.message ?? "").includes("UNIQUE constraint failed")) {
+      fail(409, "CONFIRMATION_ALREADY_CONSUMED", "This principal confirmation has already been used for an authorization decision.");
+    }
+    throw error;
   }
   return response(request, env, {
     decision,
     request_digest:evaluated.request_digest,
     permit_issuance_eligible:evaluated.permit_issuance_eligible,
-    execution_authority:executionPermit ? "ISSUED_UNCLAIMED" : "NOT_ISSUED",
-    execution_permit:executionPermit,
-    permit_warning:executionPermit ? "This opaque permit is returned once. It is short-lived, action-bound, and one-use. Claim it immediately before provider submission; it is not proof that a provider executed the action." : null,
+    execution_authority:"NOT_ISSUED",
     confirmation_required:decision.decision === "REQUIRE_CONFIRMATION",
     confirmation_endpoint:decision.decision === "REQUIRE_CONFIRMATION" ? "/v1/trajectory/decisions/"+decisionId+"/confirm" : null,
-    claim_endpoint:executionPermit ? "/v1/trajectory/permits/claim" : null,
-    execution_boundary:"A permit claim is a pre-provider control only. This service does not invoke or verify an external provider."
+    execution_boundary:"This decision is an evaluation record only. No execution token is issued and no external action may be performed on its basis."
   },201);
 }
 
