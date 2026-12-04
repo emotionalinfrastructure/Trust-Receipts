@@ -38,9 +38,9 @@ This is a source-level review. No JSON Schema validator, runtime, integration ha
 
 | ID | Finding | Risk | Required disposition |
 |---|---|---|---|
-| SA-001 | Authorization Decision schema permits an ALLOW record without a permit object. | A consumer may confuse an evaluation result with a final execution permit. | Define whether ALLOW can represent a preflight decision. If final execution authorization is represented, require a valid permit and its action binding. |
-| SA-002 | Authorization Decision schema permits an ALLOW record without a revalidation object. | The contract does not structurally demonstrate the execution-boundary revocation check required by §6.4. | Separate preliminary authorization from final execution authorization, or add a versioned decision stage/profile with conditional requirements. |
-| SA-003 | The schema has a root `single_use=true` field while the nested permit is optional. | The meaning of single-use is ambiguous when no permit exists. | Clarify whether the root field is a decision policy flag or a permit property; avoid duplicate semantics. |
+| SA-001 | Authorization Decision schema previously permitted ALLOW without a permit. | A consumer could confuse an evaluation result with a final execution permit. | **Addressed in candidate schema:** ALLOW now requires a non-null permit object. Runtime permit validation remains outstanding. |
+| SA-002 | Authorization Decision schema previously permitted ALLOW without execution-boundary revalidation. | The contract did not structurally demonstrate the §6.4 revocation check. | **Addressed in candidate schema:** ALLOW now requires revalidation with required=true, performed=true, and revocation_state=clear. Runtime truth of that assertion remains unverified. |
+| SA-003 | Authorization Decision schema previously duplicated single-use semantics at the root and permit level. | Duplicate fields could diverge. | **Addressed in candidate schema:** removed the root single_use field; the permit object is the authoritative single-use declaration. |
 | SA-004 | `confirmation_reference` is optional and is not structurally bound to an action digest. | The schema alone cannot demonstrate action-bound human confirmation. | Define a confirmation artifact containing action digest, confirmer identity/reference, timestamp, expiry, and relevant policy reference; enforce linkage at runtime. |
 | SA-005 | DPR `parent_delegation` is optional without a conditional requirement when the grant is delegated. | A delegated grant may be structurally accepted without a parent reference. | Add a discriminator or semantic validator that requires parent provenance when the authority source is parent_delegation. |
 | SA-006 | DPR allows `authority_source.validation_status` values pending, invalid, and not_applicable. | Schema validity may be mistaken for an active, authoritative grant. | Runtime must reject or mark non-authoritative pending/invalid records; define permitted not_applicable use by source type. |
@@ -107,3 +107,18 @@ No schema package may be called validated until all four schemas pass the select
 **DETERMINATION: SCHEMA CONTRACT REVIEW IN PROGRESS — NOT VALIDATED.**
 
 Two direct specification-to-schema omissions have been corrected in the candidate branch: activation event representation and explicit context-constraint references. The remaining cross-contract findings require explicit design decisions or runtime controls. No tests have been executed, and no conformance or security-effectiveness claim is supported by this audit.
+
+
+## 9. Authorization decision contract tightening
+
+The authorization-decision schema has been revised so that:
+- An ALLOW decision MUST include a non-null permit object.
+- An ALLOW decision MUST include revalidation with `required=true`, `performed=true`, and `revocation_state=clear`.
+- DENY, REQUIRE_CONFIRMATION, and INDETERMINATE decisions cannot carry an execution permit.
+- The redundant root-level `single_use` field has been removed; single-use is expressed by the permit object.
+
+This adopts a strict interpretation: **ALLOW in this record means execution-bound authorization, not merely a preliminary eligibility assessment.** If the implementation needs a preflight result, it must represent that as a distinct stage or record rather than a final ALLOW permit.
+
+The Python contract suite has been revised to include negative tests for missing permits, missing revalidation, unperformed revalidation, unknown revocation state, and permits attached to non-ALLOW decisions. It also checks the new context_constraints requirement, activation event, 62-scenario catalog integrity, canonical mappings, and execution-outcome vocabulary.
+
+**Execution status:** The contract suite has been updated in source. A GitHub Actions run associated with the catalog/test update was observed as pending at the time of this audit update. No passing result is claimed here.
