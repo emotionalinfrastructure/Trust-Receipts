@@ -102,7 +102,6 @@
   ],
   "confirmation": {
     "status": "confirmed",
-    "action_digest": "GENERATED_AT_RUNTIME",
     "recipient": "internal:policy-reviewers",
     "confirmation_reference": "demo:human-review:confirmation-001",
     "confirmed_at": "2026-12-04T11:55:00.000Z"
