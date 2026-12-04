@@ -8,7 +8,7 @@
 
 ## 1. Release statement
 
-This branch contains the specification and JSON Schema contracts, requirements traceability, semantic authorization evaluator, authenticated Worker routes, D1 persistence, principal confirmation, one-use permit claim, lifecycle version binding, route tests, and synthetic sales demonstration. It is an integrated deployable candidate, but it has not been deployed to production and is not yet a provider-execution control.
+This branch contains the specification and JSON Schema contracts, requirements traceability, semantic authorization evaluator, authenticated Worker routes, D1 persistence, principal confirmation, one-use permit claim, lifecycle version binding, route tests, and synthetic sales demonstration. It is an integrated engineering candidate, but it has not been deployed to production and is not yet a provider-execution control.
 
 The evaluator is connected to authenticated Worker routes for DPR submission/retrieval, separate authority attestation, administrator-only lifecycle-event ingestion, principal-bound confirmation, authorization decisions, opaque permit issuance, and one-use permit claim. Authorization credentials are bound to the delegate identity; confirmation credentials are bound to the DPR principal identity. The claim route reloads current DPR ancestry, authority attestations, lifecycle events, confirmation evidence, and action digest before a conditional one-use claim. The service still does not call, mediate, or verify an external provider. All committed D1 migrations have passed clean-local CI application; production D1 has not been migrated.
 
@@ -24,12 +24,12 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Requirements traceability | RTM maps requirements, schemas, tests, and gaps | Incomplete; 62 adversarial scenarios remain NOT_EXECUTED |
 | Semantic evaluator | Evaluator called by authenticated authorization route; D1-backed DPR, ancestry, authority status, and lifecycle history loaded before evaluation | Integrated candidate; permit claim is pre-provider only |
 | Authority validation | Separate scoped API route, distinct submitter/validator key check, append-only D1 event, unique one-attestation-per-DPR index | Implemented as organizational attestation; evidence truth is not independently proven |
-| Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, versioned lifecycle-head compare-and-swap, transition checks, future/backdated/correction rejection; permits bind every DPR in the chain to a lifecycle version | Implemented in candidate Worker; lifecycle-head CAS is tested in the service suite; clean-local D1 concurrent permit-claim integration passed in workflow 47430562818; principal lifecycle-event identity and governed correction workflow remain incomplete |
-| D1 schema | DPR, authority-validation, lifecycle, decision, and permit tables; unique authority attestation index | Clean-local migration passed CI; production migration not applied |
+| Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, versioned lifecycle-head compare-and-swap, transition checks, future/backdated/correction rejection; permits bind every DPR in the chain to a lifecycle version | Implemented in candidate Worker; lifecycle-head CAS is tested in the service suite; clean-local D1 concurrent permit claim and duplicate-action idempotency passed in workflow 47431454383; principal lifecycle-event identity and governed correction workflow remain incomplete |
+| D1 schema | Migrations 0002–0006 define DPR, authority, lifecycle heads/events, decisions, principal confirmation, permits, lifecycle bindings, and action-digest idempotency | All migrations applied to clean local D1 in CI; production migration not applied |
 | Opaque permits | ALLOW decisions issue a cryptographically random short-lived token; only token hash is stored; claim route revalidates and conditionally transitions ISSUED to CLAIMED | Implemented in candidate Worker; Node route tests and clean-local D1 migration passed CI; not deployed to production |
 | Provider boundary | Claim route revalidates and consumes one-use permits before provider submission; no provider adapter, execution submission, outcome evidence, or reconciliation | Pre-provider claim implemented; provider integration not implemented; production NO-GO |
-| Sales demonstration | Synthetic evaluator runner plus route tests for persisted DPR, independent validation, lifecycle, confirmation, permit issuance, claim, replay rejection, and revocation-before-claim | Synthetic test evidence only; no customer data or provider execution |
-| Node service tests | 54 Node tests passed, 0 failed | Passed in operational-service CI on commit `75c0e603909ce68b9af0e76cdcb519a0541d3ffe` |
+| Sales demonstration | Synthetic evaluator runner plus authenticated Worker/local-D1 integration for DPR, authority, lifecycle, principal confirmation, permit issuance, concurrent claim, duplicate action rejection, and read-back | Synthetic test evidence only; no customer data or provider execution |
+| Node service tests | 58 Node tests passed, 0 failed | Passed in operational-service CI workflow 47431454383 |
 | Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
 | Production deployment | No verified production D1 migration or Worker deployment | Not deployed |
 | Independent evaluation | No independent pilot, security review, inter-rater study, or conformance report | Not performed |
@@ -175,35 +175,35 @@ No production D1 migration, Worker deployment, runtime issuer-secret verificatio
 
 ## 8. Remaining release blockers
 
-1. **Lifecycle concurrency verification:** lifecycle-head compare-and-swap and immutable permit version bindings are implemented. The local-D1 concurrent claim integration passed on commit `13e10813314846ab659c46e71a80bc95e14e61eb`; test concurrent lifecycle updates and claims against the actual remote Cloudflare D1 runtime before production consequential use.
-2. **Provider mediation:** implement an adapter that accepts only the exact action digest claimed by the permit, records provider request/acknowledgement evidence, handles timeout as OUTCOME_UNKNOWN, and reconciles outcomes. The current service does none of these.
+1. **Remote production D1 verification:** all migrations pass against clean local D1. Apply them only after the repository owner verifies the intended production database identity, account, backup, and rollback plan. Test lifecycle CAS and permit claims against the actual remote D1 runtime before consequential production use.
+2. **Provider mediation:** select the actual provider/system to be governed, then implement an adapter that accepts only the exact action digest claimed by the permit, records provider request/acknowledgement evidence, handles timeout as OUTCOME_UNKNOWN, and reconciles outcomes. The current service does none of these.
 3. **Policy governance:** policy ID/version are caller-declared. A centrally administered, immutable, versioned policy registry and policy evaluation provenance are not implemented.
 4. **Context constraints:** any DPR with context constraints is rejected because no trusted context-evidence registry exists.
-5. **Adversarial coverage:** execute all 62 scenarios in `fixtures/trajectory-governance-cases.v0.1.json`; leave statuses NOT_EXECUTED until automated assertions actually run. Add D1 concurrency, organization-isolation, duplicate/conflicting lifecycle, stale confirmation, and permit race tests.
+5. **Adversarial coverage:** execute all 62 scenarios in `fixtures/trajectory-governance-cases.v0.1.json`; leave statuses NOT_EXECUTED until automated assertions actually run. Add remote D1 concurrency, organization-isolation, duplicate/conflicting lifecycle, stale confirmation, and provider race tests.
 6. **Independent assurance:** no external security review, independent pilot, inter-rater study, or conformance assessment has been completed.
 7. **Production operations:** verify production database identity, migration history, Worker deployment, issuer key custody/rotation, live smoke tests, backup restoration, retention, incident response, and remedy ownership.
 
 ## 9. Release decision
 
-**Current decision: NO-GO for consequential production use and customer launch claims of provider-enforced governance.** A limited technical sales walkthrough may describe the authenticated candidate API and pre-provider permit workflow only after CI passes, with synthetic data clearly identified.
+**Current decision: NO-GO for consequential production use and customer claims of provider-enforced governance.** A limited technical sales walkthrough may describe the authenticated candidate API and pre-provider permit workflow, using synthetic data and explicit boundary statements.
 
-The branch is an integrated engineering candidate. Operational-service CI, including authenticated local-D1 integration and concurrent permit claim, passed on commit `13e10813314846ab659c46e71a80bc95e14e61eb`. The first end-to-end local-D1 attempt exposed a fixture SQL-NULL defect; the harness was corrected and the subsequent run passed. CI is not a live production launch. A technical sales walkthrough may demonstrate synthetic evaluator scenarios and the authenticated candidate API workflow, provided it states that all demo data are synthetic, production is not deployed, and permit claim does not execute or verify a provider action.
-
-The release decision changes only when each gate is supported by retained evidence against an immutable commit and the actual production environment.
-
+The branch is an integrated engineering candidate. CI validates the service and local D1 behavior; it does not establish production deployment, provider mediation, or independent assurance. The release decision changes only when each gate is supported by retained evidence against an immutable commit and the actual production environment.
 
 ## 10. Verified local-D1 release evidence
 
-GitHub Actions workflow [47430933954](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430933954) completed successfully on commit `13e10813314846ab659c46e71a80bc95e14e61eb`. The job passed:
-- candidate configuration validation;
-- OpenAPI route validation;
-- all 57 Node service tests;
-- clean-local application of all D1 migrations;
-- authenticated Worker route integration against local D1;
-- two concurrent claims for the same permit, with exactly one success and one conflict;
-- a repeated authorization request for the same action digest is rejected with `409 ACTION_PERMIT_ALREADY_ISSUED`;
-- the semantic sales demonstration;
-- upload of integration and sales demonstration evidence artifact `trajectory-governance-evidence-317d60797855e1752141e82358903767f395104f` (artifact ID `15893073849`);
-- Wrangler Worker dry-run bundling.
+GitHub Actions workflow [47431454383](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454383) completed successfully with:
 
-This is the strongest current end-to-end evidence for the candidate. The workflow uploaded `trajectory-sales-demo-report.json` and `trajectory-d1-integration-report.json` as a 90-day GitHub Actions artifact (`trajectory-governance-evidence-aec527ee5558fd95a7ce5aee944da00125088c85`, artifact ID `15892233090`). The sales report records 3/3 synthetic scenarios passed, including an ALLOW, external-recipient DENY, and revoked-delegation DENY. The D1 report records authenticated DPR intake, separate authority attestation, lifecycle activation, principal confirmation, persisted ALLOW and permit issuance, concurrent claim statuses `[201, 409]`, and DPR read-back. This is local-only. No production D1 migration, production Worker deployment, public smoke test, provider adapter, or provider outcome verification has occurred.
+- **58 Node tests passed; 0 failed.**
+- Candidate configuration validation passed.
+- OpenAPI validation passed.
+- All D1 migrations through 0006 applied to a clean local D1 database.
+- Authenticated Worker integration against local D1 passed.
+- Two simultaneous claims for the same permit produced exactly one 201 success and one 409 conflict.
+- Repeated authorization for the same non-confirmation action digest returned `409 ACTION_PERMIT_ALREADY_ISSUED`.
+- The synthetic evaluator sales demonstration passed.
+- Wrangler Worker dry-run bundling passed.
+- Evidence artifact uploaded: `trajectory-governance-evidence-317d60797855e1752141e82358903767f395104f` (artifact ID `15893073849`).
+
+The sales demonstration uses synthetic data. The local D1 integration proves authenticated DPR intake, independent authority attestation, lifecycle activation, principal confirmation, persisted ALLOW, opaque permit issuance, one-use concurrent claim, duplicate action-digest rejection, and DPR read-back. The claim response explicitly reports `provider_execution: NOT_PERFORMED`.
+
+This evidence does not prove production D1 migration, production Worker deployment, public smoke tests, customer integration, external provider execution, provider outcome verification, or certification.
