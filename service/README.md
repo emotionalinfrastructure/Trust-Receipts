@@ -78,6 +78,11 @@ The caller supplies the execution permit in `X-Decision-Token` and submits the o
 | `POST` | `/v1/receipts/{receipt_id}/remedies` | Receipt access token or API key with `receipts:read` | Open a remedy case |
 | `GET` | `/v1/remedies/{case_id}` | Remedy bearer token | Retrieve remedy status |
 | `POST` | `/v1/remedies/{case_id}/status` | API key with `remedies:manage` | Move a remedy case through an allowed review transition |
+| `POST` | `/v1/trajectory/delegations` | API key with `trajectory:dprs:write` | Submit a pending delegation provenance record |
+| `GET` | `/v1/trajectory/delegations/{record_id}` | API key with `trajectory:dprs:read` | Read the organization's DPR and governance evidence |
+| `POST` | `/v1/trajectory/delegations/{record_id}/authority-validation` | API key with `trajectory:authority:validate` | Record a separate authority attestation; submitter key cannot validate its own DPR |
+| `POST` | `/v1/trajectory/delegations/{record_id}/lifecycle-events` | API key with `trajectory:lifecycle:write` and `trajectory:lifecycle:admin` | Append a lifecycle event under the current administrator-only identity profile |
+| `POST` | `/v1/trajectory/authorize` | API key with `trajectory:authorize` | Evaluate and persist an authorization decision from D1-backed delegation evidence; does not issue an execution token |
 
 ## Local validation
 
