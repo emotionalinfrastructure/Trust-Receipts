@@ -391,9 +391,9 @@ The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not be
 
 ## 2026-12-04 — verified local-D1 integration and concurrent claim
 
-GitHub Actions workflow [47431454383](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454383) passed 58 Node tests, clean local application of all D1 migrations through 0006, authenticated Worker integration against D1, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409. It also verifies duplicate authorization for the same canonical action digest returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
+GitHub Actions workflow [47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391) passed 58 Node tests, clean local application of all D1 migrations through 0006, authenticated Worker integration against D1, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409. It also verifies duplicate authorization for the same canonical action digest returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
 
-This evidence applies to the candidate branch and local D1 only. No production database migration, production Worker deployment, provider execution, or provider outcome verification is claimed.
+Candidate workflow [47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373) also passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12. This evidence applies to the candidate branch and local D1 only. No production database migration, production Worker deployment, provider execution, or provider outcome verification is claimed.
 
 
 ## 19. Current verified implementation and evidence — 2026-12-04
