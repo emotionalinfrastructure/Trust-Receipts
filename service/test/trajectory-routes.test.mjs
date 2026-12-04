@@ -108,11 +108,20 @@ class MemoryD1 {
           return {meta:{changes:0}};
         } else if (sql.includes("INSERT INTO trajectory_permit_events")) {
           if (sql.includes("SELECT ?, permit_id")) {
-            const [event_id,actor_id,occurred_at,reason_json,permit_id,organization_id,token_hash,claimed_at] = values;
-            const row = db.permits.get(permit_id);
-            if (row && row.organization_id === organization_id && row.token_hash === token_hash && row.state === "CLAIMED" && row.claimed_at === claimed_at) {
-              db.permitEvents.push({event_id,permit_id,event_type:"CLAIMED",actor_id,occurred_at,event_json:reason_json});
-              return {meta:{changes:1}};
+            const row = db.permits.get(values[4]);
+            if (sql.includes("'CLAIMED'")) {
+              const [event_id,actor_id,occurred_at,reason_json,permit_id,organization_id,token_hash,claimed_at] = values;
+              if (row && row.organization_id === organization_id && row.token_hash === token_hash && row.state === "CLAIMED" && row.claimed_at === claimed_at) {
+                db.permitEvents.push({event_id,permit_id,event_type:"CLAIMED",actor_id,occurred_at,event_json:reason_json});
+                return {meta:{changes:1}};
+              }
+            } else {
+              const [event_id,actor_id,occurred_at,reason_json,permit_id,organization_id] = values;
+              const eventType = sql.includes("'REVOKED'") ? "REVOKED" : "EXPIRED";
+              if (row && row.organization_id === organization_id && row.state === eventType) {
+                db.permitEvents.push({event_id,permit_id,event_type:eventType,actor_id,occurred_at,event_json:reason_json});
+                return {meta:{changes:1}};
+              }
             }
             return {meta:{changes:0}};
           }
@@ -254,6 +263,42 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal((await readJson(confirmationReplay)).error.code,"CONFIRMATION_ALREADY_CONSUMED");
 });
 
+
+test("permit is revoked when delegation is revoked before claim", async () => {
+  const {env,tokens,req,record,db} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  await validateDelegationAuthority(req(tokens.validator,{outcome:"validated",evidence_reference:"evidence:authority",validation_basis:"Reviewed authority."}),env,record.record_id);
+  const activation = {
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"activate-for-race",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,
+    occurred_at:"2020-01-01T00:00:00.000Z",effective_at:"2020-01-01T00:00:00.000Z",
+    actor:{actor_id:"prefix-admin",actor_type:"authorized_administrator"},
+    authority_reference:"authority:admin",reason_code:"DPR_ACTIVATED",evidence_references:["evidence:activation"]
+  };
+  await appendDelegationLifecycleEvent(req(tokens.admin,activation),env,record.record_id);
+  const action = {action_id:"action-race",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{format:"draft"}};
+  const first = await authorizeTrajectoryAction(req(tokens.evaluator,{delegation_record_id:record.record_id,action,policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}}),env);
+  const firstBody = await readJson(first);
+  await confirmTrajectoryDecision(req(tokens.principal,{confirmation_reference:"confirmation:race-test"}),env,firstBody.decision.decision_id);
+  const second = await authorizeTrajectoryAction(req(tokens.evaluator,{delegation_record_id:record.record_id,action,confirmation_decision_id:firstBody.decision.decision_id,policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}}),env);
+  const permitBody = await readJson(second);
+  assert.equal(permitBody.decision.decision,"ALLOW");
+
+  const revokedAt = new Date().toISOString();
+  const revocation = {
+    ...activation,event_id:"revoke-before-claim",event_type:"REVOKED",
+    occurred_at:revokedAt,effective_at:revokedAt,reason_code:"PRINCIPAL_REVOKED",
+    evidence_references:["evidence:revocation"]
+  };
+  await appendDelegationLifecycleEvent(req(tokens.admin,revocation),env,record.record_id);
+  const claim = await invoke(claimTrajectoryPermit,req(tokens.claimer,{
+    execution_permit:permitBody.execution_permit,request_digest:permitBody.request_digest
+  }),env);
+  assert.equal(claim.status,409);
+  assert.equal((await readJson(claim)).error.code,"PERMIT_REVALIDATION_FAILED");
+  assert.equal([...db.permits.values()][0].state,"REVOKED");
+  assert.equal(db.permitEvents.at(-1).event_type,"REVOKED");
+});
 
 test("DPR submitter cannot validate their own authority", async () => {
   const {env,tokens,req,record} = await setup();
