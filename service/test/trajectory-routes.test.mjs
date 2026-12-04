@@ -209,6 +209,23 @@ test("only one initial independent authority attestation can be recorded", async
   assert.equal((await readJson(second)).error.code,"AUTHORITY_ALREADY_ATTESTED");
 });
 
+test("expired DPRs cannot be reactivated through lifecycle ingestion", async () => {
+  const {env,tokens,req,record} = await setup();
+  record.temporal.expires_at = "2020-01-02T00:00:00.000Z";
+  await createDelegation(req(tokens.submitter,{record}),env);
+  const event = {
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"event-after-expiry",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,
+    occurred_at:"2020-01-02T00:00:00.000Z",effective_at:"2020-01-02T00:00:00.000Z",
+    actor:{actor_id:"prefix-admin",actor_type:"authorized_administrator"},
+    authority_reference:"authority:admin-authorization",reason_code:"DPR_ACTIVATED",
+    evidence_references:["evidence:activation"]
+  };
+  const result = await invoke(appendDelegationLifecycleEvent,req(tokens.admin,event),env,record.record_id);
+  assert.equal(result.status,409);
+  assert.equal((await readJson(result)).error.code,"ACTIVATION_AFTER_EXPIRY");
+});
+
 test("Trajectory Governance request bodies are size-bounded", async () => {
   const {env,tokens} = await setup();
   const oversized = new Request("https://api.example/v1/trajectory/delegations",{
