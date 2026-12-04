@@ -82,7 +82,9 @@ The caller supplies the execution permit in `X-Decision-Token` and submits the o
 | `GET` | `/v1/trajectory/delegations/{record_id}` | API key with `trajectory:dprs:read` | Read the organization's DPR and governance evidence |
 | `POST` | `/v1/trajectory/delegations/{record_id}/authority-validation` | API key with `trajectory:authority:validate` | Record a separate authority attestation; submitter key cannot validate its own DPR |
 | `POST` | `/v1/trajectory/delegations/{record_id}/lifecycle-events` | API key with `trajectory:lifecycle:write` and `trajectory:lifecycle:admin` | Append a lifecycle event under the current administrator-only identity profile |
-| `POST` | `/v1/trajectory/authorize` | API key with `trajectory:authorize` | Evaluate and persist an authorization decision from D1-backed delegation evidence; does not issue an execution token |
+| `POST` | `/v1/trajectory/authorize` | Delegate-bound API key with `trajectory:authorize` | Evaluate and persist a decision; issue a short-lived opaque permit only for ALLOW |
+| `POST` | `/v1/trajectory/decisions/{decision_id}/confirm` | Principal-bound API key with `trajectory:confirm` | Append action-digest- and recipient-bound human confirmation for a pending decision |
+| `POST` | `/v1/trajectory/permits/claim` | Delegate-bound API key with `trajectory:permits:claim` | Revalidate current delegation evidence and atomically consume a one-use permit before provider submission |
 
 ## Local validation
 
@@ -97,7 +99,7 @@ npm run check
 
 ## Trajectory Governance evaluator demonstration
 
-The extension's synthetic sales demonstration is separate from the operational receipt API. It executes the semantic evaluator against a committed, explicitly synthetic dataset; it does not call the Worker, write D1, issue an opaque execution token, or invoke an external provider.
+The extension sales demonstration is separate from the operational receipt API. It executes the semantic evaluator against a committed, explicitly synthetic dataset; it does not call the Worker, write D1, issue a persisted permit, or invoke an external provider. Authenticated Worker route behavior is covered separately by the Node integration tests, including persisted permit issuance, current-state claim revalidation, replay rejection, delegate-identity binding, and revocation-before-claim.
 
 Run from a clean checkout:
 
@@ -107,7 +109,7 @@ npm ci
 npm run demo:trajectory
 ```
 
-The dataset is `service/examples/trajectory-sales-demo.json`. It includes an in-scope internal draft action requiring action-bound human confirmation, an external-recipient attempt that must be denied, and an action after delegation revocation that must be denied. The runner prints the expected and observed decision, reason codes, action digest, and an explicit claim boundary.
+The dataset is `service/examples/trajectory-sales-demo.json`. It includes an in-scope internal draft action requiring action-bound human confirmation, an external-recipient attempt that must be denied, and an action after delegation revocation that must be denied. The runner prints the expected and observed decision, reason codes, action digest, and an explicit claim boundary. All identities, policy records, authority evidence, and action data in this runner are synthetic; they are not customer data or proof of an actual customer deployment.
 
 This is appropriate for a technical walkthrough of the candidate evaluator only. Do not present it as a live customer workflow, production authorization service, persisted audit record, provider enforcement, or evidence of regulatory compliance. The synthetic organization and identities are not customer data.
 
