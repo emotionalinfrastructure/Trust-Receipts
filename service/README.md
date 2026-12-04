@@ -264,7 +264,7 @@ This service can demonstrate that a stored receipt retained its canonical conten
 
 ## Trajectory Governance API (candidate runtime)
 
-The Worker now exposes organization-scoped Trajectory Governance endpoints. API keys must be provisioned with the specific scopes below through the existing bootstrap process. Scopes are intentionally separate; the default operational receipt key does not automatically receive Trajectory Governance authority.
+The Worker now exposes organization-scoped Trajectory Governance endpoints. API keys must be provisioned with the specific scopes below through the existing bootstrap process. Scopes are intentionally separate; the default operational receipt key does not automatically receive Trajectory Governance authority. Keys that carry `trajectory:authorize` or `trajectory:permits:claim` must also be provisioned with `subject_type: "delegate"` and a `subject_id` equal to the delegate identity in the DPR. Organization-level keys cannot impersonate delegated agents.
 
 | Endpoint | Required scope | Function |
 |---|---|---|
