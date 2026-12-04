@@ -97,19 +97,14 @@ export async function createDelegation(request, env) {
   }
   const digest = await digestCanonicalValue(record);
   const createdAt = isoNow();
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO trajectory_dprs (record_id, organization_id, schema_version, principal_id, delegate_id, parent_record_id, authority_validation_status, issued_at, effective_at, expires_at, record_digest, record_json, created_by_key_prefix, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)"
-    ).bind(
-      record.record_id, actor.organization_id, record.schema_version, record.principal.principal_id,
-      record.delegate.delegate_id, record.parent_delegation?.parent_record_id ?? null,
-      record.issued_at, record.temporal.effective_at, record.temporal.expires_at,
-      digest, JSON.stringify(record), actor.key_prefix, createdAt
-    ),
-    env.DB.prepare(
-      "INSERT INTO trajectory_lifecycle_heads (organization_id, delegation_record_id, version, state, last_effective_at, last_event_id, updated_at) VALUES (?, ?, 0, 'pending', ?, NULL, ?)"
-    ).bind(actor.organization_id,record.record_id,record.issued_at,createdAt)
-  ]);
+  await env.DB.prepare(
+    "INSERT INTO trajectory_dprs (record_id, organization_id, schema_version, principal_id, delegate_id, parent_record_id, authority_validation_status, issued_at, effective_at, expires_at, record_digest, record_json, created_by_key_prefix, created_at) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)"
+  ).bind(
+    record.record_id, actor.organization_id, record.schema_version, record.principal.principal_id,
+    record.delegate.delegate_id, record.parent_delegation?.parent_record_id ?? null,
+    record.issued_at, record.temporal.effective_at, record.temporal.expires_at,
+    digest, JSON.stringify(record), actor.key_prefix, createdAt
+  ).run();
   return response(request, env, { record_id: record.record_id, organization_id: actor.organization_id, record_digest: digest, authority_validation: "pending", created_at: createdAt }, 201);
 }
 
