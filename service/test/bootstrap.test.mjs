@@ -42,14 +42,28 @@ class BootstrapD1 {
       bind(...args) { values = args; return statement; },
       async first() {
         if (sql.includes("FROM bootstrap_state")) return db.readBootstrapState();
+        if (sql.includes("FROM api_keys WHERE key_hash")) return db.apiKeys.find(row=>row.key_hash===values[0]) ?? null;
+        if (sql.includes("FROM api_keys WHERE organization_id")) return db.apiKeys.find(row=>row.organization_id===values[0] && row.key_prefix===values[1]) ?? null;
         return null;
       },
+      async all() {
+        if (sql.includes("FROM api_keys WHERE organization_id")) return {results:db.apiKeys.filter(row=>row.organization_id===values[0]).map(row=>({...row}))};
+        return {results:[]};
+      },
       async run() {
-        if (sql.includes("INSERT INTO api_keys")) {
+        if (sql.includes("UPDATE api_keys SET last_used_at")) {
+          const row=db.apiKeys.find(item=>item.key_hash===values[1]);
+          if (row) row.last_used_at=values[0];
+          return {meta:{changes:row?1:0}};
+        } else if (sql.includes("UPDATE api_keys SET status = 'revoked'")) {
+          const row=db.apiKeys.find(item=>item.organization_id===values[0] && item.key_prefix===values[1] && item.status==="active");
+          if (row) row.status="revoked";
+          return {meta:{changes:row?1:0}};
+        } else if (sql.includes("INSERT INTO api_keys")) {
           db.apiKeys.push({
             key_hash:values[0],key_prefix:values[1],organization_id:values[2],
             label:values[3],scopes_json:values[4],status:"active",
-            subject_id:values[5],subject_type:values[6],created_at:values[7]
+            subject_id:values[5],subject_type:values[6],created_at:values[7],last_used_at:null
           });
         } else if (sql.includes("INSERT INTO issuer_keys")) {
           db.issuerKeys.set(values[0],{key_id:values[0],public_jwk_json:values[1],created_at:values[2]});
@@ -110,7 +124,7 @@ async function setup() {
     ISSUER_PUBLIC_KEY_SPKI_BASE64:b64(publicKey),
     ALLOWED_ORIGINS:"https://demo.example.test"
   };
-  const request = (token=env.BOOTSTRAP_ADMIN_TOKEN,body={organization_id:"org:example",label:"initial scoped key",scopes:["decisions:evaluate"]}) =>
+  const request = (token=env.BOOTSTRAP_ADMIN_TOKEN,body={organization_id:"org:example",label:"initial scoped key",scopes:["decisions:evaluate","admin:keys:write","admin:keys:read","admin:keys:revoke"]}) =>
     new Request("https://api.example.test/v1/admin/bootstrap",{
       method:"POST",
       headers:{
@@ -143,6 +157,64 @@ test("bootstrap creates one scoped key and atomically records one-time state",as
   assert.equal((await readJson(repeated)).error.code,"BOOTSTRAP_ALREADY_USED");
   assert.equal(db.apiKeys.length,1);
   assert.equal(db.auditEvents.length,1);
+});
+
+test("bootstrap admin key can provision, inventory, and revoke subject-bound API keys",async()=>{
+  const {db,env,request}=await setup();
+  const bootstrap=await worker.fetch(request(),env);
+  const bootstrapBody=await readJson(bootstrap);
+  assert.equal(bootstrap.status,201);
+  const adminToken=bootstrapBody.api_key;
+  const createRequest=(body)=>new Request("https://api.example.test/v1/admin/api-keys",{
+    method:"POST",headers:{authorization:"Bearer "+adminToken,"content-type":"application/json",origin:"https://demo.example.test"},
+    body:JSON.stringify(body)
+  });
+  const created=await worker.fetch(createRequest({
+    label:"trajectory delegate",
+    scopes:["trajectory:authorize","trajectory:permits:claim"],
+    subject_id:"agent:policy-assistant",
+    subject_type:"delegate"
+  }),env);
+  const createdBody=await readJson(created);
+  assert.equal(created.status,201);
+  assert.equal(typeof createdBody.api_key,"string");
+  assert.equal(db.apiKeys.length,2);
+  const delegateRow=db.apiKeys.find(row=>row.key_prefix===createdBody.key_prefix);
+  assert.equal(delegateRow.subject_id,"agent:policy-assistant");
+  assert.equal(delegateRow.subject_type,"delegate");
+
+  const list=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys",{
+    method:"GET",headers:{authorization:"Bearer "+adminToken,origin:"https://demo.example.test"}
+  }),env);
+  const listBody=await readJson(list);
+  assert.equal(list.status,200);
+  assert.equal(listBody.api_keys.length,2);
+  assert.equal(JSON.stringify(listBody).includes("key_hash"),false);
+
+  const selfRevoke=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys/"+db.apiKeys[0].key_prefix+"/revoke",{
+    method:"POST",headers:{authorization:"Bearer "+adminToken,origin:"https://demo.example.test"}
+  }),env);
+  assert.equal(selfRevoke.status,409);
+  assert.equal((await readJson(selfRevoke)).error.code,"CANNOT_REVOKE_CURRENT_KEY");
+
+  const revoked=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys/"+createdBody.key_prefix+"/revoke",{
+    method:"POST",headers:{authorization:"Bearer "+adminToken,origin:"https://demo.example.test"}
+  }),env);
+  assert.equal(revoked.status,200);
+  assert.equal(db.apiKeys.find(row=>row.key_prefix===createdBody.key_prefix).status,"revoked");
+});
+
+test("API key creation rejects trajectory credentials without subject binding",async()=>{
+  const {db,env,request}=await setup();
+  const bootstrap=await worker.fetch(request(),env);
+  const body=await readJson(bootstrap);
+  const response=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys",{
+    method:"POST",headers:{authorization:"Bearer "+body.api_key,"content-type":"application/json",origin:"https://demo.example.test"},
+    body:JSON.stringify({label:"unbound delegate",scopes:["trajectory:authorize"]})
+  }),env);
+  assert.equal(response.status,422);
+  assert.equal((await readJson(response)).error.code,"DELEGATE_SUBJECT_REQUIRED");
+  assert.equal(db.apiKeys.length,1);
 });
 
 test("concurrent bootstrap requests produce exactly one key and one conflict",async()=>{
