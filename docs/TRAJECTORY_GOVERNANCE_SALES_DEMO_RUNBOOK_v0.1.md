@@ -18,6 +18,7 @@ Show a complete, reproducible governance path through the Worker API and a real 
 7. Re-evaluate the exact action and policy version; receive ALLOW and a short-lived opaque permit.
 8. Submit two concurrent claims for the same permit. Exactly one must succeed; the other must be rejected.
 9. Read the persisted DPR back from the Worker API.
+10. Submit a second non-confirmation action twice; the duplicate action digest must return `409 ACTION_PERMIT_ALREADY_ISSUED`.
 
 The D1 integration test asserts one 201 claim and one 409 conflict for the concurrent claim. It also asserts that provider execution remains NOT_PERFORMED.
 
@@ -49,6 +50,7 @@ npm run demo:trajectory:api
 | Re-authorization | 201; ALLOW and one-time opaque permit |
 | Concurrent permit claim | Exactly one 201 CLAIMED and one 409 conflict |
 | DPR read-back | 200; stored DPR returned |
+| Duplicate action authorization | 409; no second active or claimed permit issued |
 | Provider invocation | NOT_PERFORMED |
 
 ## Identity and scope separation
@@ -71,7 +73,8 @@ When the local D1 integration command passes, it provides evidence that:
 - authority, lifecycle, confirmation, and decision records persist;
 - a permit is issued only after ALLOW;
 - current lifecycle-version bindings are checked before claim;
-- a permit cannot be claimed twice under concurrent requests.
+- a permit cannot be claimed twice under concurrent requests;
+- a canonical action digest cannot receive a second active or claimed permit.
 
 ## What it does not prove
 
