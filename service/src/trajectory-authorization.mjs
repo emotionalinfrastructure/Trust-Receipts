@@ -86,11 +86,14 @@ function lifecycleState(record, events, nowMs) {
   return state;
 }
 
-function evaluateRecord(record, events, nowMs) {
+function evaluateRecord(record, events, nowMs, authorityValidationStatus) {
   if (!record || record.record_type !== "delegation_provenance_record" || record.schema_version !== "0.1") {
     return { state: "indeterminate", code: "DPR_MISSING_OR_UNSUPPORTED" };
   }
-  if (record.authority_source?.validation_status !== "validated") {
+  if (authorityValidationStatus === "invalid") {
+    return { state: "deny", code: "AUTHORITY_SOURCE_INVALID" };
+  }
+  if (authorityValidationStatus !== "validated") {
     return { state: "indeterminate", code: "AUTHORITY_SOURCE_NOT_VALIDATED" };
   }
   if (!record.principal?.principal_id || !record.delegate?.delegate_id) {
@@ -105,7 +108,7 @@ function evaluateRecord(record, events, nowMs) {
   return { state: "active" };
 }
 
-function validateParentChain(record, ancestors, events, nowMs) {
+function validateParentChain(record, ancestors, events, nowMs, authorityValidationStatuses) {
   const chain = ancestors ?? [];
   let child = record;
   for (let index = chain.length - 1; index >= 0; index -= 1) {
@@ -118,7 +121,7 @@ function validateParentChain(record, ancestors, events, nowMs) {
         childParent.delegator_id !== parent.delegate?.delegate_id) {
       return { state: "deny", code: "PARENT_DELEGATOR_MISMATCH" };
     }
-    const parentStatus = evaluateRecord(parent, events, nowMs);
+    const parentStatus = evaluateRecord(parent, events, nowMs, authorityValidationStatuses?.[parent.record_id]);
     if (parentStatus.state !== "active") {
       return {
         state: parentStatus.state,
@@ -238,6 +241,7 @@ export async function evaluateTrajectoryAuthorization({
   record,
   ancestors = [],
   lifecycleEvents = [],
+  authorityValidationStatuses = {},
   action,
   contextConstraintResults = {},
   confirmation = null,
@@ -257,7 +261,7 @@ export async function evaluateTrajectoryAuthorization({
     reasons.push(reason("EVALUATION_TIME_INVALID"));
   }
 
-  const recordStatus = evaluateRecord(record, lifecycleEvents, nowMs ?? Date.now());
+  const recordStatus = evaluateRecord(record, lifecycleEvents, nowMs ?? Date.now(), authorityValidationStatuses?.[record?.record_id]);
   let revocationState = recordStatus.state === "active"
     ? "clear"
     : recordStatus.code === "DELEGATION_REVOKED" ? "revoked" : "unknown";
@@ -267,7 +271,7 @@ export async function evaluateTrajectoryAuthorization({
   }
 
   if (recordStatus.state === "active") {
-    const parentStatus = validateParentChain(record, ancestors, lifecycleEvents, nowMs);
+    const parentStatus = validateParentChain(record, ancestors, lifecycleEvents, nowMs, authorityValidationStatuses);
     if (parentStatus.state !== "active") {
       outcome = parentStatus.state === "deny" ? "DENY" : "INDETERMINATE";
       if (parentStatus.code === "PARENT_AUTHORITY_REVOKED") revocationState = "revoked";
