@@ -170,7 +170,7 @@ test("authorization is indeterminate until independent authority attestation exi
   await createDelegation(req(tokens.submitter,{record}),env);
   const result = await authorizeTrajectoryAction(req(tokens.evaluator,{
     delegation_record_id:record.record_id,
-    action:{action_id:"action-1",action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{}},
+    action:{action_id:"action-1",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{}},
     policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
   }),env);
   const body = await readJson(result);
