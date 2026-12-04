@@ -24,12 +24,12 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Requirements traceability | RTM maps requirements, schemas, tests, and gaps | Incomplete; 62 adversarial scenarios remain NOT_EXECUTED |
 | Semantic evaluator | Evaluator called by authenticated authorization route; D1-backed DPR, ancestry, authority status, and lifecycle history loaded before evaluation | Integrated candidate; permit claim is pre-provider only |
 | Authority validation | Separate scoped API route, distinct submitter/validator key check, append-only D1 event, unique one-attestation-per-DPR index | Implemented as organizational attestation; evidence truth is not independently proven |
-| Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, versioned lifecycle-head compare-and-swap, transition checks, future/backdated/correction rejection; permits bind every DPR in the chain to a lifecycle version | Implemented in candidate Worker; lifecycle-head CAS is tested in the service suite; clean-local D1 concurrent permit claim and duplicate-action idempotency passed in workflow 47431454383; principal lifecycle-event identity and governed correction workflow remain incomplete |
+| Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, versioned lifecycle-head compare-and-swap, transition checks, future/backdated/correction rejection; permits bind every DPR in the chain to a lifecycle version | Implemented in candidate Worker; lifecycle-head CAS is tested in the service suite; clean-local D1 concurrent permit claim and duplicate-action idempotency passed in workflow 47431604908; principal lifecycle-event identity and governed correction workflow remain incomplete |
 | D1 schema | Migrations 0002–0006 define DPR, authority, lifecycle heads/events, decisions, principal confirmation, permits, lifecycle bindings, and action-digest idempotency | All migrations applied to clean local D1 in CI; production migration not applied |
 | Opaque permits | ALLOW decisions issue a cryptographically random short-lived token; only token hash is stored; claim route revalidates and conditionally transitions ISSUED to CLAIMED | Implemented in candidate Worker; Node route tests and clean-local D1 migration passed CI; not deployed to production |
 | Provider boundary | Claim route revalidates and consumes one-use permits before provider submission; no provider adapter, execution submission, outcome evidence, or reconciliation | Pre-provider claim implemented; provider integration not implemented; production NO-GO |
 | Sales demonstration | Synthetic evaluator runner plus authenticated Worker/local-D1 integration for DPR, authority, lifecycle, principal confirmation, permit issuance, concurrent claim, duplicate action rejection, and read-back | Synthetic test evidence only; no customer data or provider execution |
-| Node service tests | 58 Node tests passed, 0 failed | Passed in operational-service CI workflow 47431454383 |
+| Node service tests | 58 Node tests passed, 0 failed | Passed in operational-service CI workflow 47431604908 |
 | Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
 | Production deployment | No verified production D1 migration or Worker deployment | Not deployed |
 | Independent evaluation | No independent pilot, security review, inter-rater study, or conformance report | Not performed |
@@ -191,7 +191,7 @@ The branch is an integrated engineering candidate. CI validates the service and 
 
 ## 10. Verified local-D1 release evidence
 
-GitHub Actions workflow [47431454383](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454383) completed successfully with:
+GitHub Actions workflow [47431604908](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431604908) completed successfully with:
 
 - **58 Node tests passed; 0 failed.**
 - Candidate configuration validation passed.
@@ -202,8 +202,8 @@ GitHub Actions workflow [47431454383](https://github.com/emotionalinfrastructure
 - Repeated authorization for the same non-confirmation action digest returned `409 ACTION_PERMIT_ALREADY_ISSUED`.
 - The synthetic evaluator sales demonstration passed.
 - Wrangler Worker dry-run bundling passed.
-- Evidence artifact uploaded: `trajectory-governance-evidence-317d60797855e1752141e82358903767f395104f` (artifact ID `15893073849`).
+- Evidence artifact uploaded: `trajectory-governance-evidence-18c10721bea234ebaed2a55a64dac8fd241b18ff` (artifact ID `15893597801`).
 
-The sales demonstration uses synthetic data. The local D1 integration proves authenticated DPR intake, independent authority attestation, lifecycle activation, principal confirmation, persisted ALLOW, opaque permit issuance, one-use concurrent claim, duplicate action-digest rejection, and DPR read-back. The claim response explicitly reports `provider_execution: NOT_PERFORMED`.
+The sales demonstration uses synthetic data. The local D1 integration proves authenticated DPR intake, independent authority attestation, lifecycle activation, principal confirmation, persisted ALLOW, opaque permit issuance, one-use concurrent claim, duplicate action-digest rejection, and DPR read-back. The associated Python reference workflow also passed on Python 3.10 and Python 3.12. The claim response explicitly reports `provider_execution: NOT_PERFORMED`.
 
 This evidence does not prove production D1 migration, production Worker deployment, public smoke tests, customer integration, external provider execution, provider outcome verification, or certification.
