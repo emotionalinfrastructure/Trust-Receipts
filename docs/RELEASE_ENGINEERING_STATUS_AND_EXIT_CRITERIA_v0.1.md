@@ -30,7 +30,7 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Provider boundary | Claim route revalidates and consumes one-use permits before provider submission; no provider adapter, execution submission, outcome evidence, or reconciliation | Pre-provider claim implemented; provider integration not implemented; production NO-GO |
 | Sales demonstration | Synthetic evaluator runner plus authenticated Worker/local-D1 integration for DPR, authority, lifecycle, principal confirmation, permit issuance, concurrent claim, duplicate action rejection, and read-back | Synthetic test evidence only; no customer data or provider execution |
 | Node service tests | 58 Node tests passed, 0 failed | Passed in operational-service CI workflow 47431604908 |
-| Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
+| Python contract tests | Candidate workflow 47432070373 passed on Python 3.10 and 3.12; schema/fixture validation, conformance vectors, example receipt, and release verification passed; digest parity ran on Python 3.12 | Verified in current candidate CI |
 | Production deployment | No verified production D1 migration or Worker deployment | Not deployed |
 | Independent evaluation | No independent pilot, security review, inter-rater study, or conformance report | Not performed |
 
@@ -189,21 +189,26 @@ No production D1 migration, Worker deployment, runtime issuer-secret verificatio
 
 The branch is an integrated engineering candidate. CI validates the service and local D1 behavior; it does not establish production deployment, provider mediation, or independent assurance. The release decision changes only when each gate is supported by retained evidence against an immutable commit and the actual production environment.
 
-## 10. Verified local-D1 release evidence
+## 10. Verified CI release evidence
 
-GitHub Actions workflow [47431604908](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431604908) completed successfully with:
+The two current GitHub Actions workflows passed on branch revision `78b79ade54fd0f9ca4deba04b41bacaf983b753c`:
 
-- **58 Node tests passed; 0 failed.**
-- Candidate configuration validation passed.
-- OpenAPI validation passed.
-- All D1 migrations through 0006 applied to a clean local D1 database.
-- Authenticated Worker integration against local D1 passed.
-- Two simultaneous claims for the same permit produced exactly one 201 success and one 409 conflict.
-- Repeated authorization for the same non-confirmation action digest returned `409 ACTION_PERMIT_ALREADY_ISSUED`.
-- The synthetic evaluator sales demonstration passed.
-- Wrangler Worker dry-run bundling passed.
-- Evidence artifact uploaded: `trajectory-governance-evidence-18c10721bea234ebaed2a55a64dac8fd241b18ff` (artifact ID `15893597801`).
+- Operational-service workflow [47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391):
+  - 58 Node tests passed; 0 failed.
+  - Candidate configuration and OpenAPI validation passed.
+  - All D1 migrations through 0006 applied to a clean local D1 database.
+  - Authenticated Worker integration against local D1 passed.
+  - Two simultaneous claims for the same permit produced exactly one 201 success and one 409 conflict.
+  - Repeated authorization for the same non-confirmation action digest returned `409 ACTION_PERMIT_ALREADY_ISSUED`.
+  - Synthetic evaluator sales demonstration passed.
+  - Wrangler Worker dry-run bundling passed.
+  - Evidence artifact `trajectory-governance-evidence-5b9be697f1c9782eb9a6edbd5865159f2ef179f0` (artifact ID `15892229189`) uploaded.
 
-The sales demonstration uses synthetic data. The local D1 integration proves authenticated DPR intake, independent authority attestation, lifecycle activation, principal confirmation, persisted ALLOW, opaque permit issuance, one-use concurrent claim, duplicate action-digest rejection, and DPR read-back. The associated Python reference workflow also passed on Python 3.10 and Python 3.12. The claim response explicitly reports `provider_execution: NOT_PERFORMED`.
+- Candidate implementation workflow [47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373):
+  - Python 3.10 and Python 3.12 jobs passed.
+  - Machine-readable contracts, schemas, fixtures, unit tests, conformance vectors, example receipt, and release verification passed.
+  - Browser/Python digest parity passed on Python 3.12.
 
-This evidence does not prove production D1 migration, production Worker deployment, public smoke tests, customer integration, external provider execution, provider outcome verification, or certification.
+The downloaded D1 report records `result: PASS`, claim statuses `[201, 409]`, duplicate authorization status `409` with error `ACTION_PERMIT_ALREADY_ISSUED`, and `provider_execution: NOT_PERFORMED`. The sales report records 3/3 synthetic scenarios passed: in-scope ALLOW, external-publication DENY, and revoked-delegation DENY.
+
+This evidence verifies the candidate implementation and local D1 integration. It does not prove production D1 migration, production Worker deployment, public smoke tests, customer integration, external provider execution, provider outcome verification, or certification.
