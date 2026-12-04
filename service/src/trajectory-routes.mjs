@@ -484,7 +484,17 @@ export async function claimTrajectoryPermit(request, env) {
     if (!versionRow) fail(409, "LIFECYCLE_VERSION_UNAVAILABLE", "A delegation in the parent chain has no lifecycle version.");
     currentLifecycleVersions[item.record_id] = Number(versionRow.version ?? 0);
   }
+  const bindingResult = await env.DB.prepare(
+    "SELECT delegation_record_id, lifecycle_version FROM trajectory_permit_lifecycle_bindings WHERE organization_id = ? AND permit_id = ?"
+  ).bind(actor.organization_id,permit.permit_id).all();
+  const persistedLifecycleVersions = Object.fromEntries((bindingResult.results ?? []).map(row => [row.delegation_record_id,Number(row.lifecycle_version)]));
   const issuedLifecycleVersions = snapshot.lifecycle_versions ?? {};
+  const bindingIds = Object.keys(persistedLifecycleVersions);
+  const lifecycleBindingMismatch = bindingIds.length !== records.length || records.some(item =>
+    !Object.prototype.hasOwnProperty.call(persistedLifecycleVersions,item.record_id) ||
+    persistedLifecycleVersions[item.record_id] !== Number(issuedLifecycleVersions[item.record_id])
+  );
+  if (lifecycleBindingMismatch) fail(409, "PERMIT_LIFECYCLE_BINDING_UNAVAILABLE", "The permit's immutable lifecycle-version bindings are incomplete or inconsistent.");
   const lifecycleVersionMismatch = records.some(item =>
     !Object.prototype.hasOwnProperty.call(issuedLifecycleVersions,item.record_id) ||
     Number(issuedLifecycleVersions[item.record_id]) !== currentLifecycleVersions[item.record_id]
