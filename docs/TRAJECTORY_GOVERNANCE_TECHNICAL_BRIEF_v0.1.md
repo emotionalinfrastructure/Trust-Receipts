@@ -3,8 +3,8 @@
 **Version:** 0.1 candidate  
 **Audience:** enterprise AI platform, security, risk, and governance teams  
 **Status:** working engineering candidate; not a production service or certified control  
-**Evidence commit:** `91168a058e5c6776623a9fcbf503a401d9a27368`  
-**Verified workflow:** [GitHub Actions 47431604908](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431604908)
+**Evidence commit:** `78b79ade54fd0f9ca4deba04b41bacaf983b753c`  
+**Verified workflow:** [Operational service 47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391) · [Candidate implementation 47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373)
 
 ## Executive summary
 
@@ -44,7 +44,7 @@ The authenticated local-D1 demonstration executes this sequence:
 
 ## Reproducible CI evidence
 
-Operational-service workflow [47431604908](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431604908) completed successfully on the evidence commit. It passed:
+Operational-service workflow [47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391) completed successfully on the evidence commit. It passed:
 
 - **58 Node service tests; 0 failures.**
 - Candidate configuration and OpenAPI validation.
@@ -56,7 +56,7 @@ Operational-service workflow [47431604908](https://github.com/emotionalinfrastru
 - Machine-readable CI evidence artifact upload.
 - Wrangler Worker dry-run bundling.
 
-The Python reference workflow [47431454385](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454385) passed on Python 3.10 and 3.12.
+The Python reference workflow [47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373) passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12.
 
 ### Evaluator demonstration outputs
 
@@ -68,11 +68,11 @@ The sales evaluator dataset is explicitly synthetic. It contains no real people,
 | External publication attempt | DENY | DENY | `sha256:3ec7994cd1177584d43954684c65eeb89e995c11364c62b062c8c264c0471c9c` |
 | Revoked delegation | DENY | DENY | `sha256:d23c999a915ad38cfa04533bd01e2f3414efd9c74e22b050ca4dbaebf3e0fb74` |
 
-The CI artifact `trajectory-governance-evidence-18c10721bea234ebaed2a55a64dac8fd241b18ff` (artifact ID `15893597801`) contains:
+The CI artifact `trajectory-governance-evidence-5b9be697f1c9782eb9a6edbd5865159f2ef179f0` (artifact ID `15892229189`) contains:
 - `trajectory-sales-demo-report.json` — expected/observed decisions, reason codes, and canonical digests.
 - `trajectory-d1-integration-report.json` — authenticated route and local-D1 integration results, including claim statuses `[201, 409]`.
 
-The artifact is retained by GitHub Actions for 90 days. Its SHA-256 is `386eca88dddaff85ae8f8c89e9dea7aaf1f43f462c8291357b14a82d753ff33f`.
+The artifact is retained by GitHub Actions for 90 days. The D1 report explicitly records concurrent claim statuses `[201, 409]`, duplicate authorization status `409` with error `ACTION_PERMIT_ALREADY_ISSUED`, and `provider_execution: NOT_PERFORMED`.
 
 ## What is implemented
 
