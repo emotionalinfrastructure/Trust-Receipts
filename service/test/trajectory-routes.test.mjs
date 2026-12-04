@@ -85,6 +85,12 @@ async function setup() {
   return {db,env,tokens,req,record};
 }
 async function readJson(response) { return response.json(); }
+async function invoke(fn, ...args) {
+  try { return await fn(...args); }
+  catch (error) {
+    return new Response(JSON.stringify({error:{code:error.code ?? "INTERNAL_ERROR",message:error.message}}), {status:error.status ?? 500,headers:{"content-type":"application/json"}});
+  }
+}
 
 test("DPR intake, independent authority attestation, lifecycle activation, and authorization persist end-to-end", async () => {
   const {db,env,tokens,req,record} = await setup();
@@ -134,7 +140,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, and a
 test("DPR submitter cannot validate their own authority", async () => {
   const {env,tokens,req,record} = await setup();
   await createDelegation(req(tokens.submitter,{record}),env);
-  const result = await validateDelegationAuthority(req(tokens.submitter,{outcome:"validated",evidence_reference:"evidence:x",validation_basis:"self attestation"}),env,record.record_id);
+  const result = await invoke(validateDelegationAuthority,req(tokens.submitter,{outcome:"validated",evidence_reference:"evidence:x",validation_basis:"self attestation"}),env,record.record_id);
   assert.equal(result.status,403);
   assert.equal((await readJson(result)).error.code,"INDEPENDENT_VALIDATOR_REQUIRED");
 });
@@ -150,7 +156,7 @@ test("lifecycle events cannot impersonate a principal without identity binding",
     authority_reference:"authority:principal",reason_code:"DPR_ACTIVATED",
     evidence_references:["evidence:activation"]
   };
-  const result = await appendDelegationLifecycleEvent(req(tokens.admin,event),env,record.record_id);
+  const result = await invoke(appendDelegationLifecycleEvent,req(tokens.admin,event),env,record.record_id);
   assert.equal(result.status,403);
   assert.equal((await readJson(result)).error.code,"LIFECYCLE_ACTOR_NOT_AUTHORIZED");
 });
