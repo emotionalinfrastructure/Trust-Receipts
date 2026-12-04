@@ -2,6 +2,7 @@ import { evaluateGate } from "./gate.mjs";
 import {
   appendDelegationLifecycleEvent,
   authorizeTrajectoryAction,
+  claimTrajectoryPermit,
   createDelegation,
   confirmTrajectoryDecision,
   getDelegation,
@@ -797,6 +798,7 @@ async function route(request, env) {
   if (request.method === "POST" && path === "/v1/verify") return handleVerify(request, env);
   if (request.method === "POST" && path === "/v1/trajectory/delegations") return createDelegation(request, env);
   if (request.method === "POST" && path === "/v1/trajectory/authorize") return authorizeTrajectoryAction(request, env);
+  if (request.method === "POST" && path === "/v1/trajectory/permits/claim") return claimTrajectoryPermit(request, env);
   let trajectoryDecisionMatch = /^\/v1\/trajectory\/decisions\/([^/]+)\/confirm$/u.exec(path);
   if (request.method === "POST" && trajectoryDecisionMatch) {
     return confirmTrajectoryDecision(request, env, decodeURIComponent(trajectoryDecisionMatch[1]));
