@@ -66,7 +66,7 @@ class MemoryD1 {
 async function setup() {
   const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate" };
   const scopes = {
-    submitter:["trajectory:dprs:write","trajectory:dprs:read"],
+    submitter:["trajectory:dprs:write","trajectory:dprs:read","trajectory:authority:validate"],
     validator:["trajectory:authority:validate"],
     admin:["trajectory:lifecycle:write","trajectory:lifecycle:admin"],
     evaluator:["trajectory:authorize"]
@@ -136,7 +136,7 @@ test("DPR submitter cannot validate their own authority", async () => {
   await createDelegation(req(tokens.submitter,{record}),env);
   const result = await validateDelegationAuthority(req(tokens.submitter,{outcome:"validated",evidence_reference:"evidence:x",validation_basis:"self attestation"}),env,record.record_id);
   assert.equal(result.status,403);
-  assert.equal((await readJson(result)).error.code,"INSUFFICIENT_SCOPE");
+  assert.equal((await readJson(result)).error.code,"INDEPENDENT_VALIDATOR_REQUIRED");
 });
 
 test("lifecycle events cannot impersonate a principal without identity binding", async () => {
