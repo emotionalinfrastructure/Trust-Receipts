@@ -150,3 +150,12 @@ The operational-service workflow [47426074108](https://github.com/emotionalinfra
 The sales fixture no longer contains the literal `GENERATED_AT_RUNTIME` action-digest placeholder. The runner computes the digest from the evaluated action and supplies it to the confirmation check.
 
 The candidate-implementation workflow is separate and must still complete for full PR validation. No production D1 migration or deployment has occurred.
+
+
+### Latest verification after independent-attestation fixture revision
+
+Operational-service workflow [47426396549](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47426396549) completed successfully on commit `7fd25210a01925df894fdd3de4730c122e323847`. It passed all 39 Node tests, clean local D1 migrations, the synthetic sales demo, and Worker dry-run bundling.
+
+The synthetic DPR now enters with `authority_source.validation_status = pending`. A separate synthetic authority-validation event records a distinct validator key prefix, evidence reference, validation basis, timestamp, and outcome. The demo runner derives the evaluator's validation-status input from that event and rejects a matching submitter/validator key prefix. This demonstrates the separation of submitted authority claims from a separate validation attestation; it does not establish a real authenticated validator identity or persisted production attestation.
+
+The candidate-implementation workflow was cancelled during the sequence of branch updates and has not been confirmed green on this head. The operational-service workflow is green; full repository validation remains pending.
