@@ -127,7 +127,7 @@ This starts the Worker locally against D1, seeds ephemeral CI-style API credenti
 
 Both demonstrations use synthetic organizations, identities, authority references, and action data. The local D1 demonstration does not deploy the Worker or call an external provider. The permit claim is a pre-provider control; provider submission and outcome verification remain outside this service. Neither demonstration is customer data, production deployment, regulatory compliance evidence, or independent conformance.
 
-For the full walkthrough, see `docs/TRAJECTORY_GOVERNANCE_SALES_DEMO_RUNBOOK_v0.1.md`.
+For the evidence-backed technical brief, see `docs/TRAJECTORY_GOVERNANCE_TECHNICAL_BRIEF_v0.1.md`. For the full walkthrough, see `docs/TRAJECTORY_GOVERNANCE_SALES_DEMO_RUNBOOK_v0.1.md`.
 
 ## Deployment
 
