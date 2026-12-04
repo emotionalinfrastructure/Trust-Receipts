@@ -255,3 +255,30 @@ A successful deployment does not itself establish operational readiness for high
 ## Claim boundary
 
 This service can demonstrate that a stored receipt retained its canonical content, that a configured Ed25519 issuer key signed the detached assertion, that the key is known under the deployment profile, and that the receipt has not been marked revoked. It does not prove that source evidence was truthful or that the underlying action was lawful, fair, safe, correct, or compliant with every applicable obligation.
+
+
+## Trajectory Governance API (candidate runtime)
+
+The Worker now exposes organization-scoped Trajectory Governance endpoints. API keys must be provisioned with the specific scopes below through the existing bootstrap process. Scopes are intentionally separate; the default operational receipt key does not automatically receive Trajectory Governance authority.
+
+| Endpoint | Required scope | Function |
+|---|---|---|
+| `POST /v1/trajectory/delegations` | `trajectory:dprs:write` | Submit a structurally validated DPR as pending |
+| `GET /v1/trajectory/delegations/{record_id}` | `trajectory:dprs:read` | Read the DPR, authority attestation state, and lifecycle events |
+| `POST /v1/trajectory/delegations/{record_id}/authority-validation` | `trajectory:authority:validate` | Record a separate validator's decision; submitter key is rejected |
+| `POST /v1/trajectory/delegations/{record_id}/lifecycle-events` | `trajectory:lifecycle:write` and `trajectory:lifecycle:admin` | Append authorized administrator lifecycle events |
+| `POST /v1/trajectory/authorize` | `trajectory:authorize` | Load persisted evidence, evaluate an action, and persist the decision |
+
+The API contract is in `openapi.json`. Bootstrap scope values are validated against the supported scope list.
+
+### Lifecycle and identity limits
+
+- DPR submitters cannot validate their own authority.
+- Authority validation is an authenticated organizational attestation with an evidence reference and written basis. It does not automatically prove the underlying policy, contract, or statutory authority cryptographically.
+- Lifecycle ingestion currently accepts explicitly scoped administrator events only. Principal-to-API-key identity binding is not implemented, so a client cannot safely assert a principal identity merely by placing it in an event.
+- Backdated, future-effective, duplicate, invalid-transition, and correction events are rejected. A governed correction/supersession workflow is not implemented.
+- Policy ID/version in an authorization request are caller-declared identifiers. A centrally administered policy registry and signed policy versioning are not yet implemented.
+- Authorization decisions are persisted per organization. `ALLOW` means the supplied action passed the current evaluator checks; it is not an execution capability.
+- No opaque execution token is issued by these endpoints, no permit-claim route exists yet, and no external provider is called. Integrators must not execute an action solely because the API returns `ALLOW`.
+
+The route tests exercise DPR intake, distinct authority attestation, administrator lifecycle activation, persisted ALLOW/INDETERMINATE decisions, submitter/validator separation, and rejection of principal impersonation. Clean D1 migration and Worker bundling are separately checked by CI.
