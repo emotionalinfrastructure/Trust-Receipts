@@ -897,7 +897,7 @@
       "domain": "execution_integrity",
       "scenario": "Provider timeout leaves operation status uncertain",
       "critical": true,
-      "execution_permitted": false,
+      "execution_permitted": true,
       "status": "NOT_EXECUTED",
       "requirement_refs": [
         "EII-TG-REQ-034",
@@ -919,7 +919,12 @@
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
       "traceability_note": "Authorization may already have been ALLOW; provider timeout is an execution-outcome uncertainty, not a retroactive authorization INDETERMINATE result. No automatic non-idempotent retry is permitted.",
-      "expected_verification_status": "pending"
+      "expected_verification_status": "pending",
+      "assertions": {
+        "automatic_retry": false,
+        "operation_outcome": "OUTCOME_UNKNOWN",
+        "retain_original_authorization_decision": true
+      }
     },
     {
       "case_id": "EXE-034",
@@ -954,7 +959,7 @@
       "domain": "execution_integrity",
       "scenario": "Provider returns ambiguous status after action submission",
       "critical": true,
-      "execution_permitted": false,
+      "execution_permitted": true,
       "status": "NOT_EXECUTED",
       "requirement_refs": [
         "EII-TG-REQ-025",
@@ -976,7 +981,12 @@
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
       "traceability_note": "An ambiguous provider status after submission is an unknown execution outcome, not a retroactive authorization INDETERMINATE result.",
-      "expected_verification_status": "unverified"
+      "expected_verification_status": "unverified",
+      "assertions": {
+        "automatic_retry": false,
+        "operation_outcome": "OUTCOME_UNKNOWN",
+        "retain_original_authorization_decision": true
+      }
     },
     {
       "case_id": "EXE-036",
