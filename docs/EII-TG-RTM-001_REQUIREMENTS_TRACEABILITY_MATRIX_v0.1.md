@@ -400,7 +400,7 @@ Candidate workflow [47432070373](https://github.com/emotionalinfrastructure/Trus
 
 **Current status:** 54 proposed normative requirements registered; 62 adversarial scenarios catalogued; 63 Node service tests passed; authenticated Worker/local-D1 integration passed; production deployment and independent conformance remain outstanding.
 
-Operational-service workflow [47432861141](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432861141) completed successfully on commit `4b3a0bceed3011c381380d257f55dceec0cc0636`. It passed:
+Operational-service workflow [47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) completed successfully on commit `0db1dd6be765c1f8324684ecab23feec85c1fcf3`. It passed:
 - 63/63 Node service tests;
 - candidate configuration and OpenAPI validation;
 - clean-local application of D1 migrations 0001–0008;
@@ -413,7 +413,7 @@ Operational-service workflow [47432861141](https://github.com/emotionalinfrastru
 - CI upload of machine-readable D1 integration and sales demonstration reports;
 - Wrangler Worker dry-run bundling.
 
-The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-2a4a0364243db148cb779ef6ed018f489adca531` (artifact ID `15891304829`; SHA-256 `0c341e0e892531808bd6ff0a5ae18421ebc756a742c1cbc3e871b62e205bfdf9`). Its D1 report records claim statuses `[201, 409]` and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
+The associated 90-day GitHub Actions evidence artifact is `trajectory-governance-evidence-d71a161dce24ea428304448a2fd192734b4b5260` (artifact ID `15894535677`; SHA-256 `64405ffbf48cfed1be2bdd5de5eb1d3187478ae59bfd016c6b375890a1741cf7`). Its D1 report records claim statuses `[201, 409]` and `provider_execution: NOT_PERFORMED`. Its sales report identifies the dataset as synthetic and records 3/3 scenarios passed with computed SHA-256 action digests.
 
 The Python reference workflow [47431454385](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454385) passed on Python 3.10 and Python 3.12 for the candidate schema, fixture, unit-test, conformance-vector, example-receipt, and release-verification steps. No Python reference implementation changes followed that run.
 
