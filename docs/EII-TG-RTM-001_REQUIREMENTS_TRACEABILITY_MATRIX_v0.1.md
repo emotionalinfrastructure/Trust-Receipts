@@ -242,4 +242,24 @@ A second GitHub Actions run (#184) repeated the 30-test contract suite and again
 
 Run #185 was cancelled before test execution during subsequent PR updates. A passing run against the latest correction is still outstanding. The two observed failures were catalog-classification defects, not schema meta-validation failures; all four schema meta-schema checks in the observed jobs completed successfully.
 
-**Current CI determination:** 29/30 passed in each of two runs; both identified catalog classification defects corrected in source; latest successful rerun not yet established. No full conformance claim.
+**Current CI determination:** The two initial runs exposed catalog classification defects; both were corrected. The subsequent run #189 completed successfully on Python 3.10 and Python 3.12. No full extension conformance claim.
+
+
+## 15. Successful contract CI checkpoint
+
+GitHub Actions run **#189** (run ID `47417663832`) completed with conclusion **SUCCESS**.
+
+| Step | Python 3.10 | Python 3.12 |
+|---|---|---|
+| Reference implementation installation | Passed | Passed |
+| Machine-readable contract parsing | Passed | Passed |
+| Trajectory Governance schema and fixture validation | Passed | Passed |
+| Contract test module | Passed | Passed |
+| Browser/Python digest parity | Skipped | Passed |
+| Conformance vectors | Passed | Passed |
+| Example receipt verification | Passed | Passed |
+| Release verification reproduction | Passed | Passed |
+
+The contract test module contains 30 tests. The run establishes that those tests passed on both supported Python versions. It does not mean all 62 adversarial catalog scenarios were executed; they remain `NOT_EXECUTED`.
+
+**Updated determination:** 54 normative requirements registered; 62 adversarial scenarios catalogued; 30 contract tests passed in CI on Python 3.10 and 3.12; full scenario execution, runtime extension integration, independent evaluation, and extension conformance remain outstanding.
