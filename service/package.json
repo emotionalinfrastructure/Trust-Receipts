@@ -12,8 +12,8 @@
     "smoke": "node tools/smoke-test.mjs",
     "check": "npm run validate:config && npm run validate:openapi && npm test && npx --yes wrangler@4.112.0 deploy --dry-run --outdir dist",
     "deploy": "npx --yes wrangler@4.112.0 deploy",
-    "db:migrate:local": "npx --yes wrangler@4.112.0 d1 migrations apply ai-trust-receipts --local",
-    "db:migrate:remote": "npx --yes wrangler@4.112.0 d1 migrations apply ai-trust-receipts --remote",
+    "db:migrate:local": "npx --yes wrangler@4.112.0 d1 migrations apply ai-trust-receipts --local --config wrangler.toml",
+    "db:migrate:remote": "npx --yes wrangler@4.112.0 d1 migrations apply ai-trust-receipts --remote --config wrangler.toml",
     "keys:generate": "node tools/generate-issuer-keypair.mjs",
     "demo:trajectory": "node tools/run-trajectory-sales-demo.mjs"
   }
