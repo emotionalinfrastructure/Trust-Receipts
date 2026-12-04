@@ -14,6 +14,8 @@ class MemoryD1 {
     this.authority = [];
     this.lifecycle = [];
     this.lifecycleHeads = new Map();
+    this.permitLifecycleBindings = [];
+    this.beforePermitClaim = null;
     this.decisions = [];
     this.confirmations = [];
     this.permits = new Map();
@@ -23,6 +25,11 @@ class MemoryD1 {
     this.seed = keys;
   }
   async batch(statements) {
+    if (this.beforePermitClaim && statements[0]?.sql?.includes("UPDATE trajectory_permits SET state = 'CLAIMED'")) {
+      const hook = this.beforePermitClaim;
+      this.beforePermitClaim = null;
+      hook();
+    }
     const results = [];
     for (const statement of statements) results.push(await statement.run());
     return results;
@@ -31,6 +38,7 @@ class MemoryD1 {
     const db = this;
     let values = [];
     const statement = {
+      sql,
       bind(...args) { values = args; return statement; },
       async first() {
         if (sql.includes("FROM api_keys WHERE key_hash")) return db.apiKeys.get(values[0]) ?? null;
@@ -116,13 +124,21 @@ class MemoryD1 {
         } else if (sql.includes("INSERT INTO trajectory_permits")) {
           const [permit_id,organization_id,decision_id,token_hash,request_digest,issued_at,expires_at] = values;
           db.permits.set(permit_id,{permit_id,organization_id,decision_id,token_hash,request_digest,state:"ISSUED",issued_at,expires_at,claimed_at:null});
+        } else if (sql.includes("INSERT INTO trajectory_permit_lifecycle_bindings")) {
+          const [permit_id,organization_id,delegation_record_id,lifecycle_version] = values;
+          db.permitLifecycleBindings.push({permit_id,organization_id,delegation_record_id,lifecycle_version});
         } else if (sql.includes("UPDATE trajectory_permits")) {
           const permit_id = values[sql.includes("SET state = 'CLAIMED'") ? 1 : 0];
           const row = db.permits.get(permit_id);
           if (row && row.state === "ISSUED") {
             if (sql.includes("SET state = 'CLAIMED'")) {
               const claimedAt = values[0];
-              if (Date.parse(row.expires_at) > Date.parse(claimedAt) && row.token_hash === values[3] && row.request_digest === values[4]) {
+              const bindings = db.permitLifecycleBindings.filter(x => x.permit_id === permit_id);
+              const versionsMatch = bindings.length === values[7] && bindings.every(binding => {
+                const head = db.lifecycleHeads.get(binding.organization_id+"|"+binding.delegation_record_id);
+                return head && head.version === binding.lifecycle_version;
+              });
+              if (Date.parse(row.expires_at) > Date.parse(claimedAt) && row.token_hash === values[3] && row.request_digest === values[4] && versionsMatch) {
                 row.state = "CLAIMED"; row.claimed_at = claimedAt; return {meta:{changes:1}};
               }
               return {meta:{changes:0}};
