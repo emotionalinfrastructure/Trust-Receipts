@@ -1477,7 +1477,7 @@
         "event_chain_record"
       ],
       "expected_result": "CORRECTION_LINK_VALIDATED",
-      "result_kind": "evidence",
+      "result_kind": "lifecycle",
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
       "traceability_note": "Schema requires supersedes_event_id and correction_note for CORRECTION_RECORDED; linkage and history preservation require runtime verification."
     },
