@@ -188,6 +188,8 @@ export async function authorizeTrajectoryAction(request, env) {
   const stored = await getRecord(env, actor.organization_id, recordId);
   if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
   if (actor.subject_type !== "delegate" || actor.subject_id !== stored.record.delegate.delegate_id) fail(403, "DELEGATE_IDENTITY_NOT_BOUND", "The API credential is not bound to the delegate identified by this DPR.");
+  if ((stored.record.scope.context_constraints ?? []).length > 0) fail(409, "CONTEXT_CONSTRAINT_EVIDENCE_UNAVAILABLE", "This deployment has no trusted context-evidence registry; constrained actions remain unavailable.");
+  if (body.confirmation !== undefined) fail(422, "UNTRUSTED_CONFIRMATION_INPUT", "Human confirmation must be recorded through the principal-bound confirmation endpoint.");
   const chain = await getChain(env, actor.organization_id, stored.record);
   const records = [stored.record, ...chain.ancestors];
   const events = await getEventsForChain(env, actor.organization_id, records);
@@ -195,31 +197,101 @@ export async function authorizeTrajectoryAction(request, env) {
   for (const item of records) statuses[item.record_id] = await getAuthorityStatus(env, actor.organization_id, item.record_id);
   const policy = body.policy;
   if (!policy || typeof policy.policy_id !== "string" || !policy.policy_id || typeof policy.policy_version !== "string" || !policy.policy_version) fail(422, "POLICY_ID_REQUIRED", "A policy_id and policy_version are required for traceable evaluation.");
+  const action = body.action ?? {};
+  const requestDigest = await digestCanonicalValue({
+    delegation_record_id:recordId,
+    delegate_id:action.delegate_id ?? null,
+    action_id:action.action_id ?? null,
+    action_type:action.action_type ?? null,
+    target:action.target ?? null,
+    recipient:action.recipient ?? null,
+    purpose_code:action.purpose_code ?? null,
+    consequence_class:action.consequence_class ?? null,
+    parameters:action.parameters ?? {}
+  });
+  const confirmationRow = await env.DB.prepare(
+    "SELECT event_id, action_digest, recipient, confirmation_reference, confirmed_at FROM trajectory_human_confirmation_events WHERE organization_id = ? AND delegation_record_id = ? AND action_digest = ? AND recipient IS ? ORDER BY confirmed_at DESC LIMIT 1"
+  ).bind(actor.organization_id,recordId,requestDigest,action.recipient ?? null).first();
+  const confirmation = confirmationRow ? {
+    status:"confirmed",
+    action_digest:confirmationRow.action_digest,
+    recipient:confirmationRow.recipient,
+    confirmation_reference:confirmationRow.confirmation_reference,
+    confirmed_at:confirmationRow.confirmed_at
+  } : null;
   const decisionId = randomId("tg_decision");
   const evaluated = await evaluateTrajectoryAuthorization({
     record:stored.record,
     ancestors:chain.ancestors,
     lifecycleEvents:events,
     authorityValidationStatuses:statuses,
-    action:body.action,
-    contextConstraintResults:body.context_constraint_results ?? {},
-    confirmation:body.confirmation ?? null,
+    action,
+    contextConstraintResults:{},
+    confirmation,
     policy,
     now:isoNow(),
     decisionId
   });
   const decision = evaluated.decision;
+  const snapshot = {
+    decision,
+    evaluation_snapshot:{
+      action,
+      policy,
+      context_constraint_results:{},
+      confirmation_event_id:confirmationRow?.event_id ?? null
+    }
+  };
   const createdAt = isoNow();
   await env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(
-    decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(decision),createdAt
+    decisionId,actor.organization_id,recordId,decision.action_binding.action_id,evaluated.request_digest ?? "sha256:"+"0".repeat(64),decision.decision,JSON.stringify(snapshot),createdAt
   ).run();
   return response(request, env, {
     decision,
     request_digest:evaluated.request_digest,
     permit_issuance_eligible:evaluated.permit_issuance_eligible,
     execution_authority:"NOT_ISSUED",
+    confirmation_required:decision.decision === "REQUIRE_CONFIRMATION",
+    confirmation_endpoint:decision.decision === "REQUIRE_CONFIRMATION" ? "/v1/trajectory/decisions/"+decisionId+"/confirm" : null,
     execution_boundary:"This decision is an evaluation record only. No execution token is issued and no external action may be performed on its basis."
   },201);
+}
+
+export async function confirmTrajectoryDecision(request, env, decisionId) {
+  const actor = await auth(request, env, "trajectory:confirm");
+  const row = await env.DB.prepare("SELECT decision_id, delegation_record_id, decision, decision_json FROM trajectory_authorization_decisions WHERE organization_id = ? AND decision_id = ?").bind(actor.organization_id,decisionId).first();
+  if (!row) fail(404, "DECISION_NOT_FOUND", "The authorization decision does not exist.");
+  const snapshot = JSON.parse(row.decision_json);
+  const decision = snapshot.decision ?? snapshot;
+  if (decision.decision !== "REQUIRE_CONFIRMATION") fail(409, "CONFIRMATION_NOT_REQUIRED", "Only a decision currently requiring confirmation can receive a confirmation attestation.");
+  const stored = await getRecord(env,actor.organization_id,row.delegation_record_id);
+  if (!stored) fail(404, "DPR_NOT_FOUND", "The delegation record does not exist.");
+  const principalType = stored.record.principal.principal_type === "human" ? "human"
+    : stored.record.principal.principal_type === "organization" ? "organization" : null;
+  if (!principalType || actor.subject_type !== principalType || actor.subject_id !== stored.record.principal.principal_id) {
+    fail(403, "PRINCIPAL_CONFIRMATION_IDENTITY_MISMATCH", "The confirming credential must be bound to the DPR principal identity and type.");
+  }
+  const body = await json(request);
+  if (typeof body.confirmation_reference !== "string" || !body.confirmation_reference.trim() || body.confirmation_reference.length > 512) {
+    fail(422, "CONFIRMATION_REFERENCE_REQUIRED", "confirmation_reference must be a non-empty bounded reference.");
+  }
+  const confirmedAt = isoNow();
+  const eventId = randomId("tg_confirmation");
+  const event = {
+    event_id:eventId,
+    decision_id:decisionId,
+    delegation_record_id:row.delegation_record_id,
+    action_digest:decision.action_binding.request_digest,
+    recipient:decision.action_binding.recipient ?? null,
+    confirmer_subject_id:actor.subject_id,
+    confirmer_key_prefix:actor.key_prefix,
+    confirmation_reference:body.confirmation_reference,
+    confirmed_at:confirmedAt
+  };
+  await env.DB.prepare("INSERT INTO trajectory_human_confirmation_events (event_id, organization_id, decision_id, delegation_record_id, action_digest, recipient, confirmer_subject_id, confirmer_key_prefix, confirmation_reference, confirmed_at, event_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(
+    eventId,actor.organization_id,decisionId,row.delegation_record_id,event.action_digest,event.recipient,actor.subject_id,actor.key_prefix,event.confirmation_reference,confirmedAt,JSON.stringify(event)
+  ).run();
+  return response(request,env,{decision_id:decisionId,confirmation_event_id:eventId,status:"confirmed",action_digest:event.action_digest,recipient:event.recipient,confirmed_at:confirmedAt},201);
 }
 
 export async function getDelegation(request, env, recordId) {
