@@ -88,7 +88,7 @@ async function evaluate(overrides = {}) {
 test("permits an in-scope action with a short-lived, single-use, action-bound permit", async () => {
   const result = await evaluate();
   assert.equal(result.decision.decision, "ALLOW");
-  assert.equal(result.execution_permitted, true);
+  assert.equal(result.permit_issuance_eligible, true);
   assert.equal(result.decision.permit.single_use, true);
   assert.equal(result.decision.action_binding.request_digest, result.request_digest);
   assert.equal(Date.parse(result.decision.permit.expires_at) - Date.parse(NOW), 60_000);
