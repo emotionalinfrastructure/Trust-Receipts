@@ -4,7 +4,7 @@
 **Audience:** enterprise AI platform, security, risk, and governance teams  
 **Status:** working engineering candidate; not a production service or certified control  
 **Evidence commit:** `d03dce46c2bc10fb8c0999742a63c9c814403b39`  
-**Verified workflow:** [Operational service 47433595990](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433595990) · [Candidate implementation 47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373)
+**Verified workflow:** [Operational service 47433595990](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433595990) · [Candidate implementation 47433529027](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433529027)
 
 ## Executive summary
 
