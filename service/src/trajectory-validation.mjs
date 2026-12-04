@@ -4,7 +4,7 @@ const AUTHORITY_TYPES = new Set(["direct_instruction", "organizational_policy", 
 const ACTOR_TYPES = new Set(["principal", "authorized_administrator", "governance_service", "reviewer", "system"]);
 const EVENT_TYPES = new Set(["ACTIVATED", "SUSPENDED", "SUSPENSION_LIFTED", "REVOKED", "EXPIRY_OBSERVED", "CORRECTION_RECORDED"]);
 const CONSEQUENCE = new Set(["C0", "C1", "C2", "C3"]);
-const DATE_TIME = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/u;
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u;
 
 function object(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
