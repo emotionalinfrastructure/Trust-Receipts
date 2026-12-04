@@ -69,6 +69,33 @@ After the Worker is deployed and the issuer configuration is present, call `POST
 
 Do not issue a broad `admin:*` key for ordinary sales demonstrations or routine evaluation. Create separately scoped keys for DPR submission, authority validation, lifecycle administration, delegate authorization/permit claim, and principal confirmation. Authorization and claim keys must be bound to the delegate subject; confirmation keys must be bound to the principal subject.
 
+Use the bootstrap-created key only for key administration. It should have `admin:keys:write`, `admin:keys:read`, and `admin:keys:revoke` (plus any separately required receipt scopes). Then create operational credentials through `POST /v1/admin/api-keys`. The service stores only the SHA-256 key hash and returns the plaintext once.
+
+| Credential | Scopes | Subject binding |
+|---|---|---|
+| DPR submitter | `trajectory:dprs:write`, `trajectory:dprs:read` | None |
+| Authority validator | `trajectory:authority:validate` | None; use a distinct validator credential |
+| Lifecycle administrator | `trajectory:lifecycle:write`, `trajectory:lifecycle:admin` | None; restrict custody to authorized administrators |
+| Delegate evaluator/claimer | `trajectory:authorize`, `trajectory:permits:claim` | `subject_type=delegate`; `subject_id` must be the registered delegate ID |
+| Principal confirmer | `trajectory:confirm` | `subject_type=human` or `organization`; `subject_id` must be the registered principal ID |
+
+Example delegate-key provisioning (set `DELEGATE_SUBJECT_ID` from the authoritative identity registry before running):
+
+```sh
+curl --fail-with-body --silent --show-error \
+  -X POST "$TRUST_RECEIPT_BASE_URL/v1/admin/api-keys" \
+  -H "Authorization: Bearer $ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data-binary "{
+    \"label\": \"Trajectory delegate evaluator\",
+    \"scopes\": [\"trajectory:authorize\", \"trajectory:permits:claim\"],
+    \"subject_id\": \"$DELEGATE_SUBJECT_ID\",
+    \"subject_type\": \"delegate\"
+  }"
+```
+
+Use the same endpoint for the other roles with their exact scope set and subject binding. Store each returned plaintext key in the approved secret manager; do not retain it in shell history, tickets, CI logs, or source control. Inventory keys with `GET /v1/admin/api-keys`; revoke a compromised or retired key with `POST /v1/admin/api-keys/{key_prefix}/revoke`. The key used to make the revocation request cannot revoke itself.
+
 After bootstrap, immediately disable the bootstrap route credential by deleting the Worker secret with `wrangler secret delete BOOTSTRAP_ADMIN_TOKEN`, then remove the GitHub Actions `BOOTSTRAP_ADMIN_TOKEN` secret. Routine deployment runs default `configure_bootstrap_secret=false` and do not recreate it. If a later controlled re-bootstrap is required, add the secret temporarily and explicitly select the optional workflow input.
 
 ## 6. Production verification and rollback
