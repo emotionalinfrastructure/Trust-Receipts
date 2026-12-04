@@ -157,12 +157,13 @@ Leaving the root directory at `/` causes Cloudflare to treat the repository as a
 1. `validate` — runs with **no** deployment secrets (`validate:config`, `validate:openapi`, `check`).
 2. `deploy` — requires the secrets below, resolves the D1 database id deterministically by name (nothing is committed), runs production validation, applies migrations, deploys, then smoke-tests the live URL.
 
-**Required repository (or `production` environment) secrets for every deployment:**
+****Required repository (or `production` environment) secrets for every deployment:**
 
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN` — scopes: **Workers Scripts → Edit** and **D1 → Edit**. R2 is *not* needed.
 - `ISSUER_PRIVATE_KEY_PKCS8_BASE64` — generated Ed25519 PKCS#8 private key, base64 encoded.
 - `ISSUER_PUBLIC_KEY_SPKI_BASE64` — matching Ed25519 SPKI public key, base64 encoded.
+
 **Initial provisioning only:** `BOOTSTRAP_ADMIN_TOKEN` — high-entropy one-time bootstrap credential. This is optional for routine deployments. Set the GitHub secret and dispatch the workflow with `configure_bootstrap_secret=true` only when the Worker needs its initial bootstrap credential. After creating the first scoped API key, delete the Worker secret with `wrangler secret delete BOOTSTRAP_ADMIN_TOKEN` and remove the GitHub Actions secret. Routine deployments use the default `configure_bootstrap_secret=false` and do not recreate the bootstrap credential.
 
 The deploy job uploads the two issuer key values to the Worker on each deployment. Secret values are never committed to the repository.
