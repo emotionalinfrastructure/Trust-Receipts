@@ -99,8 +99,6 @@ jobs:
           if [ "${#missing[@]}" -ne 0 ]; then
             echo "::error::Deployment blocked: configure the following in repository or 'production' environment settings:"
             printf '::error::  - %s\n' "${missing[@]}"
-            echo "Note: BOOTSTRAP_ADMIN_TOKEN is a Worker runtime secret set with 'wrangler secret put'," >&2
-            echo "      it is not consumed by this workflow and is not checked here." >&2
             exit 1
           fi
           echo "All required deployment secrets and variables are present."
@@ -165,6 +163,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "${BOOTSTRAP_ADMIN_TOKEN}" | npx --yes wrangler@${WRANGLER_VERSION} secret put BOOTSTRAP_ADMIN_TOKEN --config wrangler.toml
+
       - name: Deploy Worker
         run: npm run deploy
 
