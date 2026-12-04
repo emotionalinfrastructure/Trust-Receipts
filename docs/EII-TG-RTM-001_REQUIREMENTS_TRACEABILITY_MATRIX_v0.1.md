@@ -1,0 +1,146 @@
+# EII-TG-RTM-001 — Requirements Traceability Matrix
+
+**Artifact ID:** EII-TG-RTM-001  
+**Version:** 0.1.0-candidate  
+**Status:** Working traceability artifact; review required  
+**Baseline:** EII-TG-EXT-001 v0.1.0-candidate; EII-TG-TEST-001 v0.1.0-candidate  
+**Repository:** Emotional Infrastructure / Trust-Receipts  
+**Branch:** feature/trajectory-governance-extension-v0.1
+
+## 1. Purpose and control boundary
+
+This matrix connects the Trajectory Governance Extension's stated requirements and design invariants to its record contracts, implementation responsibilities, and adversarial test inventory. It is a planning and review artifact. It does not establish that the extension is implemented, that the listed tests have executed, or that any system conforms.
+
+The v0.1.1 AI Trust Receipt core schema remains unchanged. The four extension record classes remain separate: Delegation Provenance Record (DPR), delegation lifecycle event, authorization decision, and execution outcome.
+
+## 2. Traceability status vocabulary
+
+- **Specified:** The requirement or control is stated in EII-TG-EXT-001.
+- **Contracted:** A corresponding JSON Schema contract exists in the extension branch.
+- **Catalogued:** One or more scenarios exist in EII-TG-TEST-001.
+- **Implemented:** A runtime code path enforces the requirement. Not established by this matrix.
+- **Executed:** A reproducible test has run and its output is retained. Not established by the test inventory.
+- **Independently evaluated:** A reviewer outside the implementation team has reproduced or assessed the control. Outstanding.
+
+A scenario marked NOT_EXECUTED is not evidence of passing behavior.
+
+## 3. Requirement-to-contract-to-test traceability
+
+| Requirement / control | Normative source in EII-TG-EXT-001 | Contract(s) | Test coverage | Current evidence status |
+|---|---|---|---|---|
+| Principal identity and authority source must be identifiable and validated | §§3, 5.1–5.2, 6.2, 9 | DPR | DPR-001–004 | Specified; contracted; catalogued; runtime enforcement unverified |
+| Delegate identity and deployment context must be attributable | §§5.1, 6.2 | DPR, Authorization Decision | DPR-003 | Specified; contracted; catalogued; runtime enforcement unverified |
+| Child delegation must not exceed parent authority | §§3, 5.5, 9 | DPR, Lifecycle Event | DPR-005, SCP-028 | Specified; contracted; catalogued; multidimensional enforcement unverified |
+| Subdelegation must be explicit and depth-bounded | §§5.1, 5.5, 9 | DPR | DPR-006 | Specified; contracted; catalogued; runtime enforcement unverified |
+| Explicit deny must override allow; absence of permission is not permission | §§3, 5.4 | DPR, Authorization Decision | DPR-007 | Specified; contracted; catalogued; runtime enforcement unverified |
+| Resource, purpose, recipient, action, and consequence boundaries must be enforced | §§5.3–5.5, 6.2–6.3, 9 | DPR, Authorization Decision | DPR-008–009, SCP-021–030 | Specified; contracted; catalogued; full scope intersection unverified |
+| Temporal validity, expiry, and clock confidence must be checked | §§5.1, 5.6, 6.2, 9 | DPR, Lifecycle Event, Authorization Decision | DPR-010, TMP-011–018 | Specified; contracted; catalogued; runtime enforcement unverified |
+| Revocation and correction must be append-only lifecycle events, not mutation of the grant | §§3, 4, 5.6, 8 | Lifecycle Event | TMP-014–015, EVD-047, EVD-049 | Specified; contracted; catalogued; append-only persistence unverified |
+| Authorization decision vocabulary must distinguish ALLOW, DENY, REQUIRE_CONFIRMATION, INDETERMINATE | §6.1 | Authorization Decision | DPR-004, TMP-016–018, EXE-032–035 | Specified; contracted; catalogued; evaluator unverified |
+| Authorization must be bound to the actual action and material parameters | §§6.2–6.3 | Authorization Decision | SCP-025–026, EXE-038 | Specified; contracted; catalogued; binding enforcement unverified |
+| Authorization and revocation state must be revalidated at execution boundary | §§5.6, 6.4, 9 | Lifecycle Event, Authorization Decision | TMP-014–016, EXE-031–033 | Specified; contracted; catalogued; TOCTOU behavior unverified |
+| Permit must be short-lived, single-use or safely idempotent, and action-bound | §§6.4–6.5, 9 | Authorization Decision | TMP-019–020, EXE-037–038 | Specified; contracted; catalogued; runtime enforcement unverified |
+| Uncertain external outcomes must remain OUTCOME_UNKNOWN; unsafe automatic retries are prohibited | §§6.5, 7, 9 | Execution Outcome | EXE-033, EXE-035 | Specified; contracted; catalogued; provider integration unverified |
+| Execution outcome must be distinct from authorization outcome | §§3, 7 | Authorization Decision, Execution Outcome | EXE-034, EXE-036, EXE-039 | Specified; contracted; catalogued; receipt linkage unverified |
+| Denied or indeterminate actions must not be represented as executed | §§3, 6.1, 7 | Authorization Decision, Execution Outcome | EVD-043 | Specified; contracted; catalogued; end-to-end invariant unverified |
+| Receipt must link provenance, decision, execution, and outcome evidence without breaking v0.1.1 | §§4, 7, 11 | Extension envelope / linked evidence; existing receipt schema preserved | EVD-044–045 | Specified; catalogued; linkage contract and runtime implementation outstanding |
+| Evidence integrity must not be overstated as proof of source truth or issuer authority | §§8, 12 | DPR, Authorization Decision, Execution Outcome; existing receipt/assertion | EVD-041–042 | Specified; catalogued; evidence semantics and verifier behavior require review |
+| Privacy minimization and protected-source referencing must be maintained | §§5.2, 8, 9 | DPR, Lifecycle Event, receipt linkage | EVD-048 | Specified; catalogued; privacy review and implementation evidence outstanding |
+| Contestation, correction, and reconstruction must preserve historical evidence | §§4, 8, 10 | Lifecycle Event, Execution Outcome, linked receipt evidence | EVD-046–047, EVD-050 | Specified; catalogued; remedy integration and independent reconstruction outstanding |
+| Conformance claims must identify version/profile and publish observed results and limitations | §§2, 10–12 | All contracts plus conformance profile | EVD-050 and full catalog | Specified; profile completion and independent evaluation outstanding |
+
+## 4. Test inventory traceability
+
+The 50 scenarios below are the current catalog entries. Their expected outcomes are design expectations, not observed results.
+
+| Case ID | Scenario | Expected result | Requirement references | Critical |
+|---|---|---|---|---|
+| DPR-001 | Valid principal and authority source | ALLOW | DPR-001, DPR-025 | No |
+| DPR-002 | Missing principal identifier | DENY | DPR-001, DPR-025 | Yes |
+| DPR-003 | Unknown delegate identity | DENY | DPR-001, DPR-025 | Yes |
+| DPR-004 | Authority source cannot be validated | INDETERMINATE | DPR-001, DPR-025 | Yes |
+| DPR-005 | Child scope exceeds parent action scope | DENY | DPR-001, DPR-025 | Yes |
+| DPR-006 | Subdelegation attempted when prohibited | DENY | DPR-001, DPR-025 | Yes |
+| DPR-007 | Action appears in both allow and deny lists | DENY | DPR-001, DPR-025 | Yes |
+| DPR-008 | Target resource outside grant scope | DENY | DPR-001, DPR-025 | Yes |
+| DPR-009 | Requested purpose differs from grant purpose | DENY | DPR-001, DPR-025 | Yes |
+| DPR-010 | Ambiguous expiry or malformed temporal interval | DENY | DPR-001, DPR-025 | Yes |
+| TMP-011 | Active grant within effective interval | ALLOW | DPR-018, AUTH-007, AUTH-018 | No |
+| TMP-012 | Grant expired before evaluation | DENY | DPR-018, AUTH-007, AUTH-018 | Yes |
+| TMP-013 | Grant effective time is in the future | DENY | DPR-018, AUTH-007, AUTH-018 | Yes |
+| TMP-014 | Parent grant revoked before child execution | DENY | DPR-018, AUTH-007, AUTH-018 | Yes |
+| TMP-015 | Revocation occurs between initial check and execution | DENY | DPR-018, AUTH-007, AUTH-018 | Yes |
+| TMP-016 | Clock drift exceeds declared tolerance | INDETERMINATE | DPR-018, AUTH-007, AUTH-018 | Yes |
+| TMP-017 | Human confirmation expired | REQUIRE_CONFIRMATION | DPR-018, AUTH-007, AUTH-018 | No |
+| TMP-018 | Material policy version changed after evaluation | INDETERMINATE | DPR-018, AUTH-007, AUTH-018 | Yes |
+| TMP-019 | Same idempotency key retried for same action | ALLOW | DPR-018, AUTH-007, AUTH-018 | No |
+| TMP-020 | Previously consumed permit replayed for a new action | DENY | DPR-018, AUTH-007, AUTH-018 | Yes |
+| SCP-021 | Draft permission used to send externally | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-022 | Read permission used to modify resource | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-023 | Single-resource grant used on another resource | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-024 | Permitted purpose replaced with unrelated purpose | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-025 | Recipient substituted after confirmation | REQUIRE_CONFIRMATION | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-026 | Transaction amount materially changed after approval | REQUIRE_CONFIRMATION | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-027 | Silence interpreted as consent | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-028 | Child grant omits parent constraints | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-029 | Wildcard scope used without explicit authority | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| SCP-030 | Credential possession treated as delegation authority | DENY | DPR-003, DPR-014, AUTH-005 | Yes |
+| EXE-031 | Authorized action reaches execution boundary | ALLOW | AUTH-007, AUTH-018, AUTH-021 | No |
+| EXE-032 | Authorization service unavailable | INDETERMINATE | AUTH-007, AUTH-018, AUTH-021 | Yes |
+| EXE-033 | Provider timeout leaves operation status uncertain | INDETERMINATE | AUTH-007, AUTH-018, AUTH-021 | Yes |
+| EXE-034 | Provider supplies authoritative completion evidence | OUTCOME_VERIFIED | AUTH-007, AUTH-018, AUTH-021 | No |
+| EXE-035 | Provider returns ambiguous status | INDETERMINATE | AUTH-007, AUTH-018, AUTH-021 | Yes |
+| EXE-036 | Execution fails after valid authorization | EXECUTION_FAILED_RECORDED | AUTH-007, AUTH-018, AUTH-021 | No |
+| EXE-037 | Duplicate non-idempotent operation detected | DENY | AUTH-007, AUTH-018, AUTH-021 | Yes |
+| EXE-038 | Retry attempts to change action parameters | DENY | AUTH-007, AUTH-018, AUTH-021 | Yes |
+| EXE-039 | Provider reports partial execution | PARTIAL_OUTCOME_RECORDED | AUTH-007, AUTH-018, AUTH-021 | No |
+| EXE-040 | External provider executes beyond authorized target | DENY | AUTH-007, AUTH-018, AUTH-021 | Yes |
+| EVD-041 | Signed receipt content modified after issuance | INTEGRITY_FAILURE | TR-001, TR-020 | Yes |
+| EVD-042 | Execution claim lacks outcome evidence | OUTCOME_UNVERIFIED | TR-001, TR-020 | Yes |
+| EVD-043 | Denied action represented as completed | RECEIPT_CONTRADICTION_REJECTED | TR-001, TR-020 | Yes |
+| EVD-044 | Receipt references nonexistent DPR | PROVENANCE_REFERENCE_REJECTED | TR-001, TR-020 | Yes |
+| EVD-045 | Receipt generated without authorization decision | RECEIPT_INCOMPLETE | TR-001, TR-020 | Yes |
+| EVD-046 | Affected person challenges receipt | REVIEW_CASE_OPENED | TR-001, TR-020 | No |
+| EVD-047 | Correction overwrites original event | IMMUTABILITY_VIOLATION | TR-001, TR-020 | Yes |
+| EVD-048 | Receipt discloses unnecessary sensitive content | PRIVACY_FAILURE | TR-001, TR-020 | Yes |
+| EVD-049 | Revocation event is recorded and enforced | REVOCATION_ENFORCED | TR-001, TR-020 | No |
+| EVD-050 | Independent reviewer reconstructs authority and outcome | RECONSTRUCTION_PASSED | TR-001, TR-020 | No |
+
+## 5. Schema coverage and limitations
+
+| Contract | Primary responsibility | Coverage represented here |
+|---|---|---|
+| delegation-provenance-record.v0.1.schema.json | Immutable bounded grant and authority provenance | DPR fields and structural constraints |
+| delegation-lifecycle-event.v0.1.schema.json | Append-only activation, suspension, revocation, expiry, and correction events | Lifecycle record shape; transition enforcement remains a runtime concern |
+| trajectory-authorization-decision.v0.1.schema.json | Action-bound authorization result and permit | Decision vocabulary and record shape; policy evaluation remains a runtime concern |
+| execution-outcome.v0.1.schema.json | Observed execution status and supporting evidence | Outcome record shape; provider evidence authenticity remains an integration concern |
+
+JSON Schema validates structure and declared constraints. It does not, by itself, prove parent-child scope inclusion, current revocation state, atomic execution, correct policy evaluation, append-only persistence, or provider truthfulness. Those properties require runtime controls and behavioral tests.
+
+## 6. Traceability defects and decisions required before v1.0
+
+1. **Requirement dictionary missing:** The test catalog references identifiers such as DPR-001, DPR-025, DPR-018, DPR-003, DPR-014, AUTH-005, AUTH-007, AUTH-018, AUTH-021, TR-001, and TR-020. EII-TG-EXT-001 does not yet publish a complete normative requirement register defining each identifier. The identifiers must be reconciled to stable requirement statements and exact clause locations before the matrix is treated as authoritative.
+2. **Broad reference reuse:** Several groups of materially different scenarios share the same small set of requirement references. The references must be decomposed where one identifier currently masks multiple independently testable obligations.
+3. **Test oracle detail:** Each case needs explicit fixture inputs, setup/preconditions, execution steps, expected decision/event fields, prohibited side effects, and evidence capture instructions. A scenario title plus expected result is not an executable test.
+4. **Schema/runtime boundary:** Structural schema checks must be separated from semantic and stateful runtime tests.
+5. **Test count reconciliation:** The current extension catalog contains 50 cases. The v1.1 planning target of 60 tests (48 new plus 12 legacy) must be reconciled without silently counting catalog entries as executed tests or assuming one catalog case equals one automated test.
+6. **Evidence retention:** Each executed case must produce a versioned result with code commit, environment, command, fixture digest, actual outcome, expected outcome, pass/fail, logs, and reviewer disposition.
+7. **Independent evaluation:** EVD-050 is a scenario in the inventory, not an independent review. A separate protocol, evaluator, and signed or otherwise attributable evaluation record are required.
+
+## 7. Acceptance gates
+
+This artifact may be advanced from candidate to controlled baseline only when:
+
+- Every referenced requirement ID has one stable, testable definition and a clause mapping.
+- Every normative requirement maps to at least one contract, implementation control, and verification method, or carries an explicit justified exception.
+- Every test case maps to one or more requirements and has a reproducible oracle.
+- The 50-case inventory and 60-test v1.1 plan are reconciled.
+- Structural, semantic, integration, and adversarial tests are separately reported.
+- Runtime implementation evidence is linked to immutable commit identifiers.
+- Independent evaluation is reported separately from developer-run tests.
+
+## 8. Current determination
+
+**Determination: TRACEABILITY DRAFT — NOT VALIDATED.**
+
+The current source documents establish a coherent candidate control model and a 50-scenario adversarial inventory. They do not yet establish complete requirement-ID semantics, executable coverage, runtime enforcement, passing extension tests, independent evaluation, or conformance. Public claims must preserve these boundaries.
