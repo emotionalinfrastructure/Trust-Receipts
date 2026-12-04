@@ -46,10 +46,10 @@ jobs:
       - name: Exercise authenticated routes and concurrent permit claim against local D1
         run: |
           mkdir -p artifacts
-          npm run test:d1:trajectory > artifacts/trajectory-d1-integration-report.json
+          node tools/run-trajectory-d1-integration.mjs > artifacts/trajectory-d1-integration-report.json
 
       - name: Execute Trajectory Governance sales demonstration
-        run: npm run demo:trajectory > artifacts/trajectory-sales-demo-report.json
+        run: node tools/run-trajectory-sales-demo.mjs > artifacts/trajectory-sales-demo-report.json
 
       - name: Upload reproducible sales and D1 integration evidence
         uses: actions/upload-artifact@v4
