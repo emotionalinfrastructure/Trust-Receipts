@@ -30,8 +30,13 @@ async function auth(request, env, scope) {
   return { organization_id: row.organization_id, key_prefix: row.key_prefix, scopes };
 }
 async function json(request) {
+  const maxBytes = 256 * 1024;
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > maxBytes) fail(413, "BODY_TOO_LARGE", "Request body exceeds 256 KiB.");
+  const text = await request.text();
+  if (new TextEncoder().encode(text).byteLength > maxBytes) fail(413, "BODY_TOO_LARGE", "Request body exceeds 256 KiB.");
   let value;
-  try { value = await request.json(); } catch { fail(400, "INVALID_JSON", "Request body must be valid JSON."); }
+  try { value = JSON.parse(text || "{}"); } catch { fail(400, "INVALID_JSON", "Request body must be valid JSON."); }
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(422, "INVALID_BODY", "Request body must be a JSON object.");
   return value;
 }
@@ -120,7 +125,14 @@ export async function validateDelegationAuthority(request, env, recordId) {
   const occurredAt = isoNow();
   const eventId = randomId("tg_auth");
   const event = { event_id:eventId, delegation_record_id:recordId, outcome:body.outcome, validator_key_prefix:actor.key_prefix, evidence_reference:body.evidence_reference, validation_basis:body.validation_basis, occurred_at:occurredAt };
-  await env.DB.prepare("INSERT INTO trajectory_authority_validation_events (event_id, organization_id, delegation_record_id, outcome, validator_key_prefix, evidence_reference, validation_basis, occurred_at, event_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(eventId,actor.organization_id,recordId,body.outcome,actor.key_prefix,body.evidence_reference,body.validation_basis,occurredAt,JSON.stringify(event)).run();
+  try {
+    await env.DB.prepare("INSERT INTO trajectory_authority_validation_events (event_id, organization_id, delegation_record_id, outcome, validator_key_prefix, evidence_reference, validation_basis, occurred_at, event_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(eventId,actor.organization_id,recordId,body.outcome,actor.key_prefix,body.evidence_reference,body.validation_basis,occurredAt,JSON.stringify(event)).run();
+  } catch (error) {
+    if (String(error?.message ?? "").includes("UNIQUE constraint failed")) {
+      fail(409, "AUTHORITY_ALREADY_ATTESTED", "Authority has already been attested. Corrections require a separately governed correction workflow.");
+    }
+    throw error;
+  }
   return response(request, env, { record_id:recordId, authority_validation:body.outcome, event_id:eventId, occurred_at:occurredAt },201);
 }
 
