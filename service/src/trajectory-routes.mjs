@@ -362,9 +362,11 @@ export async function claimTrajectoryPermit(request, env) {
   const events = await getEventsForChain(env,actor.organization_id,records);
   const statuses = {};
   for (const item of records) statuses[item.record_id] = await getAuthorityStatus(env,actor.organization_id,item.record_id);
-  const confirmationRow = await env.DB.prepare(
-    "SELECT event_id, action_digest, recipient, confirmation_reference, confirmed_at FROM trajectory_human_confirmation_events WHERE organization_id = ? AND delegation_record_id = ? AND action_digest = ? AND recipient IS ? ORDER BY confirmed_at DESC LIMIT 1"
-  ).bind(actor.organization_id,stored.record.record_id,permit.request_digest,snapshot.action.recipient ?? null).first();
+  const confirmationRow = snapshot.confirmation_event_id
+    ? await env.DB.prepare(
+        "SELECT event_id, action_digest, recipient, confirmation_reference, confirmed_at FROM trajectory_human_confirmation_events WHERE organization_id = ? AND delegation_record_id = ? AND event_id = ? AND action_digest = ? AND recipient IS ? LIMIT 1"
+      ).bind(actor.organization_id,stored.record.record_id,snapshot.confirmation_event_id,permit.request_digest,snapshot.action.recipient ?? null).first()
+    : null;
   const confirmation = confirmationRow ? {
     status:"confirmed",action_digest:confirmationRow.action_digest,recipient:confirmationRow.recipient,
     confirmation_reference:confirmationRow.confirmation_reference,confirmed_at:confirmationRow.confirmed_at
