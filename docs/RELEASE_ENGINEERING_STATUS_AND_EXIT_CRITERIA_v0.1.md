@@ -63,7 +63,7 @@ This is a pre-provider authorization claim, not provider mediation. The service 
 - All Python and Node tests pass on supported versions.
 - All four JSON Schemas validate against Draft 2020-12.
 - Runtime validators have positive, negative, and boundary tests.
-- All D1 migrations apply to a clean local database in CI.
+- All D1 migrations, including migration 0006 action-digest permit idempotency, apply to a clean local database in CI.
 - Worker dry-run bundling succeeds.
 - OpenAPI matches implemented routes.
 - Dependency and secret scans pass.
@@ -203,7 +203,7 @@ GitHub Actions workflow [47430933954](https://github.com/emotionalinfrastructure
 - two concurrent claims for the same permit, with exactly one success and one conflict;
 - a repeated authorization request for the same action digest is rejected with `409 ACTION_PERMIT_ALREADY_ISSUED`;
 - the semantic sales demonstration;
-- upload of the integration and sales demonstration evidence artifacts;
+- upload of integration and sales demonstration evidence artifact `trajectory-governance-evidence-317d60797855e1752141e82358903767f395104f` (artifact ID `15893073849`);
 - Wrangler Worker dry-run bundling.
 
 This is the strongest current end-to-end evidence for the candidate. The workflow uploaded `trajectory-sales-demo-report.json` and `trajectory-d1-integration-report.json` as a 90-day GitHub Actions artifact (`trajectory-governance-evidence-aec527ee5558fd95a7ce5aee944da00125088c85`, artifact ID `15892233090`). The sales report records 3/3 synthetic scenarios passed, including an ALLOW, external-recipient DENY, and revoked-delegation DENY. The D1 report records authenticated DPR intake, separate authority attestation, lifecycle activation, principal confirmation, persisted ALLOW and permit issuance, concurrent claim statuses `[201, 409]`, and DPR read-back. This is local-only. No production D1 migration, production Worker deployment, public smoke test, provider adapter, or provider outcome verification has occurred.
