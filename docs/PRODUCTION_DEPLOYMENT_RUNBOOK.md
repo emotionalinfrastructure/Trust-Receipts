@@ -40,7 +40,7 @@ Configure these as repository or \`production\` environment secrets/variables. D
 - \`TRUST_RECEIPT_BASE_URL\` — must be \`https://api.emotionalinfrastructure.org\` and match \`PUBLIC_BASE_URL\`.
 - \`TRUST_RECEIPT_SMOKE_ORIGIN\` — must be one of the configured CORS origins; the intended sales-demo origin is \`https://demo.emotionalinfrastructure.org\`.
 
-The deployment workflow now fails before migration or deployment if any required secret or variable is absent. It uploads the three runtime credentials to the Worker as encrypted Wrangler secrets before deploying.
+The deployment workflow fails before migration or deployment if any required secret or variable is absent. It uploads the two issuer key values as encrypted Wrangler secrets on every deployment. The bootstrap token is optional and is uploaded only when the manual workflow input `configure_bootstrap_secret=true` is selected for initial provisioning.
 
 ## 3. Issuer-key generation and handling
 
@@ -51,7 +51,7 @@ The configured key ID \`ei-ed25519-2026-01\` is a key identifier, not cryptograp
 ## 4. Deployment sequence
 
 1. Confirm the target Cloudflare account owns the intended Worker namespace and the D1 database named \`ai-trust-receipts\`.
-2. Confirm the production environment secrets and variables listed above are configured.
+2. Confirm the production environment secrets and variables listed above are configured. For first-time provisioning only, also set `BOOTSTRAP_ADMIN_TOKEN` and select `configure_bootstrap_secret=true`; routine updates must leave this input false.
 3. Confirm the GitHub branch and commit selected for deployment have passed the full operational-service workflow, including service tests, clean-local migrations, authenticated D1 integration, concurrent one-use claim, synthetic sales demonstration, evidence upload, and Worker dry-run.
 4. Open GitHub Actions → **Deploy operational service** → **Run workflow** on the reviewed release commit.
 5. Keep \`apply_migrations=true\) for a new installation or a release with pending migrations. Do not skip migrations to force deployment.
@@ -66,7 +66,7 @@ After the Worker is deployed and the issuer configuration is present, call \`POS
 
 Do not issue a broad \`admin:*\` key for ordinary sales demonstrations or routine evaluation. Create separately scoped keys for DPR submission, authority validation, lifecycle administration, delegate authorization/permit claim, and principal confirmation. Authorization and claim keys must be bound to the delegate subject; confirmation keys must be bound to the principal subject.
 
-After bootstrap, rotate or remove the bootstrap credential according to the organization's secret-management procedure. The deployment workflow currently requires the bootstrap secret to be available for secret configuration; removing it requires a corresponding deployment-workflow change first.
+After bootstrap, immediately disable the bootstrap route credential by deleting the Worker secret with `wrangler secret delete BOOTSTRAP_ADMIN_TOKEN`, then remove the GitHub Actions `BOOTSTRAP_ADMIN_TOKEN` secret. Routine deployment runs default `configure_bootstrap_secret=false` and do not recreate it. If a later controlled re-bootstrap is required, add the secret temporarily and explicitly select the optional workflow input.
 
 ## 6. Production verification and rollback
 
