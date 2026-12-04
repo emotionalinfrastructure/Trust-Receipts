@@ -462,7 +462,27 @@ export async function claimTrajectoryPermit(request, env) {
   const records = [stored.record,...chain.ancestors];
   const events = await getEventsForChain(env,actor.organization_id,records);
   const statuses = {};
-  for (const item of records) statuses[item.record_id] = await getAuthorityStatus(env,actor.organization_id,item.record_id);
+  const currentLifecycleVersions = {};
+  for (const item of records) {
+    statuses[item.record_id] = await getAuthorityStatus(env,actor.organization_id,item.record_id);
+    const versionRow = await env.DB.prepare("SELECT lifecycle_version FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(actor.organization_id,item.record_id).first();
+    if (!versionRow) fail(409, "LIFECYCLE_VERSION_UNAVAILABLE", "A delegation in the parent chain has no lifecycle version.");
+    currentLifecycleVersions[item.record_id] = Number(versionRow.lifecycle_version ?? 0);
+  }
+  const issuedLifecycleVersions = snapshot.lifecycle_versions ?? {};
+  const lifecycleVersionMismatch = records.some(item =>
+    !Object.prototype.hasOwnProperty.call(issuedLifecycleVersions,item.record_id) ||
+    Number(issuedLifecycleVersions[item.record_id]) !== currentLifecycleVersions[item.record_id]
+  );
+  if (lifecycleVersionMismatch) {
+    const staleEventId = randomId("tg_permit_event");
+    const staleEvent = {event_id:staleEventId,permit_id:permit.permit_id,event_type:"REVOKED",actor_id:actor.key_prefix,occurred_at:now,reason_code:"LIFECYCLE_VERSION_CHANGED_BEFORE_CLAIM",lifecycle_versions:currentLifecycleVersions};
+    await env.DB.batch([
+      env.DB.prepare("UPDATE trajectory_permits SET state = 'REVOKED' WHERE permit_id = ? AND organization_id = ? AND state = 'ISSUED'").bind(permit.permit_id,actor.organization_id),
+      env.DB.prepare("INSERT INTO trajectory_permit_events (event_id, permit_id, event_type, actor_id, occurred_at, reason_code, event_json) SELECT ?, permit_id, 'REVOKED', ?, ?, 'LIFECYCLE_VERSION_CHANGED_BEFORE_CLAIM', ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'REVOKED'").bind(staleEventId,actor.key_prefix,now,JSON.stringify(staleEvent),permit.permit_id,actor.organization_id)
+    ]);
+    fail(409, "PERMIT_LIFECYCLE_CHANGED", "The delegation lifecycle changed after authorization. The permit has been revoked.");
+  }
   const confirmationRow = snapshot.confirmation_event_id
     ? await env.DB.prepare(
         "SELECT event_id, action_digest, recipient, confirmation_reference, confirmed_at FROM trajectory_human_confirmation_events WHERE organization_id = ? AND delegation_record_id = ? AND event_id = ? AND action_digest = ? AND recipient IS ? LIMIT 1"
@@ -498,8 +518,8 @@ export async function claimTrajectoryPermit(request, env) {
   let batch;
   try {
     batch = await env.DB.batch([
-      env.DB.prepare("UPDATE trajectory_permits SET state = 'CLAIMED', claimed_at = ? WHERE permit_id = ? AND organization_id = ? AND token_hash = ? AND request_digest = ? AND state = 'ISSUED' AND expires_at > ?").bind(
-        claimedAt,permit.permit_id,actor.organization_id,tokenHash,permit.request_digest,claimedAt
+      env.DB.prepare("UPDATE trajectory_permits SET state = 'CLAIMED', claimed_at = ? WHERE permit_id = ? AND organization_id = ? AND token_hash = ? AND request_digest = ? AND state = 'ISSUED' AND expires_at > ? AND (SELECT COUNT(*) FROM trajectory_permit_lifecycle_bindings WHERE permit_id = ?) = ? AND NOT EXISTS (SELECT 1 FROM trajectory_permit_lifecycle_bindings b JOIN trajectory_dprs d ON d.organization_id = b.organization_id AND d.record_id = b.delegation_record_id WHERE b.permit_id = trajectory_permits.permit_id AND d.lifecycle_version <> b.lifecycle_version)").bind(
+        claimedAt,permit.permit_id,actor.organization_id,tokenHash,permit.request_digest,claimedAt,permit.permit_id,records.length
       ),
       env.DB.prepare("INSERT INTO trajectory_authorization_decisions (decision_id, organization_id, delegation_record_id, action_id, request_digest, decision, decision_json, created_at) SELECT ?, ?, ?, ?, ?, ?, ?, ? FROM trajectory_permits WHERE permit_id = ? AND organization_id = ? AND state = 'CLAIMED' AND claimed_at = ?").bind(
         revalidationId,actor.organization_id,stored.record.record_id,snapshot.action.action_id,permit.request_digest,"ALLOW",JSON.stringify(revalidationSnapshot),claimedAt,permit.permit_id,actor.organization_id,claimedAt
@@ -512,7 +532,16 @@ export async function claimTrajectoryPermit(request, env) {
     fail(409, "PERMIT_CLAIM_CONFLICT", "The permit was claimed concurrently or its one-use event could not be committed.");
   }
   const changed = batch?.[0]?.meta?.changes ?? 0;
-  if (changed !== 1) fail(409, "PERMIT_ALREADY_CONSUMED", "Another request consumed this one-use permit before the claim completed.");
+  if (changed !== 1) {
+    const latestVersions = {};
+    for (const item of records) {
+      const versionRow = await env.DB.prepare("SELECT lifecycle_version FROM trajectory_dprs WHERE organization_id = ? AND record_id = ?").bind(actor.organization_id,item.record_id).first();
+      latestVersions[item.record_id] = Number(versionRow?.lifecycle_version ?? -1);
+    }
+    const changedDuringClaim = records.some(item => latestVersions[item.record_id] !== issuedLifecycleVersions[item.record_id]);
+    if (changedDuringClaim) fail(409, "PERMIT_LIFECYCLE_CHANGED", "A lifecycle event committed during permit claim. No provider action is authorized.");
+    fail(409, "PERMIT_ALREADY_CONSUMED", "Another request consumed this one-use permit before the claim completed.");
+  }
   return response(request,env,{
     permit_id:permit.permit_id,
     decision_id:permit.decision_id,
