@@ -40,6 +40,9 @@ jobs:
       - name: Run service tests
         run: npm test
 
+      - name: Apply all D1 migrations to a clean local database
+        run: npm run db:migrate:local
+
       - name: Execute Trajectory Governance sales demonstration
         run: npm run demo:trajectory
 
