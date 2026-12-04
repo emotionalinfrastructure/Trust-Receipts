@@ -127,7 +127,9 @@ function validateParentChain(record, ancestors, events, nowMs) {
           : "PARENT_AUTHORITY_UNAVAILABLE",
       };
     }
+    const parentDepth = parent.parent_delegation?.delegation_depth ?? 0;
     if (parent.subdelegation?.allowed !== true ||
+        childParent.delegation_depth !== parentDepth + 1 ||
         childParent.delegation_depth > parent.subdelegation.max_depth) {
       return { state: "deny", code: "PARENT_SUBDELEGATION_NOT_PERMITTED" };
     }
@@ -165,6 +167,9 @@ function validateParentChain(record, ancestors, events, nowMs) {
   }
   if (record.parent_delegation && chain.length === 0) {
     return { state: "indeterminate", code: "PARENT_DPR_NOT_SUPPLIED" };
+  }
+  if (chain.length > 0 && chain[0].parent_delegation) {
+    return { state: "indeterminate", code: "PARENT_CHAIN_INCOMPLETE" };
   }
   if (!record.parent_delegation && chain.length > 0) {
     return { state: "deny", code: "UNEXPECTED_PARENT_CHAIN" };
@@ -209,7 +214,8 @@ function validateAction(record, action, contextResults) {
   return failures;
 }
 
-function confirmationValid(confirmation, actionDigest, recipient) {
+function confirmationValid(confirmation, actionDigest, recipient, nowMs) {
+  const confirmedAt = parseTime(confirmation?.confirmed_at);
   return Boolean(
     confirmation &&
     confirmation.status === "confirmed" &&
@@ -217,7 +223,8 @@ function confirmationValid(confirmation, actionDigest, recipient) {
     (confirmation.recipient ?? null) === recipient &&
     typeof confirmation.confirmation_reference === "string" &&
     confirmation.confirmation_reference.length > 0 &&
-    parseTime(confirmation.confirmed_at) !== null
+    confirmedAt !== null &&
+    confirmedAt <= nowMs
   );
 }
 
@@ -293,7 +300,7 @@ export async function evaluateTrajectoryAuthorization({
   const confirmationRequired = record?.constraints?.human_confirmation_required === true;
   let confirmationReference = null;
   if (confirmationRequired) {
-    if (!confirmationValid(confirmation, requestDigest, actionDescriptor.recipient ?? null)) {
+    if (!confirmationValid(confirmation, requestDigest, actionDescriptor.recipient ?? null, nowMs)) {
       if (outcome === "ALLOW") outcome = "REQUIRE_CONFIRMATION";
       reasons.push(reason("ACTION_BOUND_CONFIRMATION_REQUIRED"));
     } else {
