@@ -5,6 +5,31 @@ import { evaluateTrajectoryAuthorization } from "../src/trajectory-authorization
 
 const fixture = JSON.parse(await readFile(new URL("../examples/trajectory-sales-demo.json", import.meta.url), "utf8"));
 
+function authorityStatusMap(record, data) {
+  const events = data.authority_validation_events
+    .filter((event) => event.delegation_record_id === record.record_id)
+    .sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at));
+  const latest = events.at(-1);
+  if (!latest) return { [record.record_id]: "pending" };
+  if (latest.validator_key_prefix === data.submitted_by_key_prefix) {
+    throw new Error("DPR submitter cannot validate their own authority source.");
+  }
+  if (!["validated", "invalid"].includes(latest.outcome)) {
+    throw new Error("Authority validation event has an unsupported outcome.");
+  }
+  return { [record.record_id]: latest.outcome };
+}
+
+test("sales fixture derives authority validation from a distinct validator event", () => {
+  const statuses = authorityStatusMap(fixture.delegation, fixture);
+  assert.equal(fixture.delegation.authority_source.validation_status, "pending");
+  assert.equal(statuses[fixture.delegation.record_id], "validated");
+  assert.notEqual(
+    fixture.authority_validation_events[0].validator_key_prefix,
+    fixture.submitted_by_key_prefix,
+  );
+});
+
 function withRevocation(events, recordId) {
   const activation = events.find((event) => event.delegation_record_id === recordId);
   return [...events, {
@@ -25,7 +50,7 @@ for (const scenario of fixture.scenarios) {
       : fixture.lifecycle_events;
     const input = {
       record: fixture.delegation,
-      authorityValidationStatuses: { [fixture.delegation.record_id]: "validated" },
+      authorityValidationStatuses: authorityStatusMap(fixture.delegation, fixture),
       lifecycleEvents: events,
       action: scenario.action,
       policy: fixture.policy,
