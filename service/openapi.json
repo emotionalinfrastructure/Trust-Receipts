@@ -779,7 +779,51 @@
                     "type": "string"
                   },
                   "action": {
-                    "type": "object"
+                    "type": "object",
+                    "required": [
+                      "action_id",
+                      "delegate_id",
+                      "action_type",
+                      "target",
+                      "purpose_code",
+                      "consequence_class"
+                    ],
+                    "properties": {
+                      "action_id": {
+                        "type": "string"
+                      },
+                      "delegate_id": {
+                        "type": "string",
+                        "description": "Must exactly match the delegate_id on the persisted DPR; included in the canonical action digest."
+                      },
+                      "action_type": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "type": "string"
+                      },
+                      "recipient": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "purpose_code": {
+                        "type": "string"
+                      },
+                      "consequence_class": {
+                        "enum": [
+                          "C0",
+                          "C1",
+                          "C2",
+                          "C3"
+                        ]
+                      },
+                      "parameters": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
                   },
                   "policy": {
                     "type": "object",
