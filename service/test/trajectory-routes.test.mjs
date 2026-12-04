@@ -202,7 +202,7 @@ test("only one initial independent authority attestation can be recorded", async
     outcome:"validated",evidence_reference:"evidence:authority-review",validation_basis:"Reviewed governing policy."
   }),env,record.record_id);
   assert.equal(first.status,201);
-  const second = await invoke(validateDelegationAuthority,req("key-admin",{
+  const second = await invoke(validateDelegationAuthority,req(tokens.validator,{
     outcome:"invalid",evidence_reference:"evidence:second-review",validation_basis:"Conflicting review."
   }),env,record.record_id);
   assert.equal(second.status,409);
