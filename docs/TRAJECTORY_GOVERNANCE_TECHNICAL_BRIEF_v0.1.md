@@ -48,7 +48,7 @@ Operational-service workflow [47432070391](https://github.com/emotionalinfrastru
 
 - **58 Node service tests; 0 failures.**
 - Candidate configuration and OpenAPI validation.
-- All D1 migrations through `0006` applied to a clean local D1 database.
+- All D1 migrations through `0007` applied to a clean local D1 database.
 - Authenticated Worker integration against local D1.
 - Concurrent one-use permit claim with exactly one winner.
 - Duplicate action-digest permit rejection.
