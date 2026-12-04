@@ -9,8 +9,8 @@ CREATE TABLE IF NOT EXISTS trajectory_dprs (
   principal_id TEXT NOT NULL,
   delegate_id TEXT NOT NULL,
   parent_record_id TEXT,
-  authority_validation_status TEXT NOT NULL
-    CHECK (authority_validation_status IN ('validated', 'pending', 'invalid', 'not_applicable')),
+  authority_validation_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (authority_validation_status = 'pending'),
   issued_at TEXT NOT NULL,
   effective_at TEXT NOT NULL,
   expires_at TEXT,
@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS trajectory_dprs (
     length(record_digest) = 71 AND substr(record_digest, 1, 7) = 'sha256:'
   ),
   record_json TEXT NOT NULL,
+  created_by_key_prefix TEXT NOT NULL,
   created_at TEXT NOT NULL,
   UNIQUE (organization_id, record_id),
   FOREIGN KEY (organization_id, parent_record_id)
@@ -30,6 +31,38 @@ CREATE INDEX IF NOT EXISTS idx_trajectory_dprs_org_delegate
   ON trajectory_dprs (organization_id, delegate_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_trajectory_dprs_parent
   ON trajectory_dprs (organization_id, parent_record_id);
+
+-- Authority validation is a separate append-only attestation. A DPR submitter
+-- cannot validate their own record using the same API credential. This is an
+-- organizational control, not a substitute for cryptographic source proof.
+CREATE TABLE IF NOT EXISTS trajectory_authority_validation_events (
+  event_id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL,
+  delegation_record_id TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('validated', 'invalid')),
+  validator_key_prefix TEXT NOT NULL,
+  evidence_reference TEXT NOT NULL,
+  validation_basis TEXT NOT NULL,
+  occurred_at TEXT NOT NULL,
+  event_json TEXT NOT NULL,
+  FOREIGN KEY (organization_id, delegation_record_id)
+    REFERENCES trajectory_dprs (organization_id, record_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_trajectory_authority_validation_latest
+  ON trajectory_authority_validation_events (organization_id, delegation_record_id, occurred_at DESC);
+
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_authority_validation_no_update
+BEFORE UPDATE ON trajectory_authority_validation_events
+BEGIN
+  SELECT RAISE(ABORT, 'trajectory authority validation events are append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_authority_validation_no_delete
+BEFORE DELETE ON trajectory_authority_validation_events
+BEGIN
+  SELECT RAISE(ABORT, 'trajectory authority validation events are append-only');
+END;
 
 CREATE TRIGGER IF NOT EXISTS trg_trajectory_dprs_no_update
 BEFORE UPDATE ON trajectory_dprs
