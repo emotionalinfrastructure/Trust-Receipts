@@ -76,6 +76,15 @@ class MemoryD1 {
           const [event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at] = values;
           db.lifecycle.push({event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at});
         } else if (sql.includes("INSERT INTO trajectory_authorization_decisions")) {
+          if (sql.includes("SELECT ?")) {
+            const [decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at,permit_id,permit_org,claimed_at] = values;
+            const permit = db.permits.get(permit_id);
+            if (permit && permit.organization_id === permit_org && permit.state === "CLAIMED" && permit.claimed_at === claimed_at) {
+              db.decisions.push({decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at,confirmation_event_id:null});
+              return {meta:{changes:1}};
+            }
+            return {meta:{changes:0}};
+          }
           const [decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at,confirmation_event_id] = values;
           if (confirmation_event_id && db.decisions.some(x => x.confirmation_event_id === confirmation_event_id)) {
             throw new Error("UNIQUE constraint failed: trajectory_authorization_decisions.confirmation_event_id");
