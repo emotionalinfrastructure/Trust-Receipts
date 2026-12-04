@@ -545,3 +545,26 @@ test("permit claim loses a concurrent revocation race at the lifecycle-version c
   assert.equal([...db.permits.values()][0].state,"REVOKED");
   assert.equal(db.permitEvents.at(-1).event_type,"REVOKED");
 });
+
+
+test("principal confirmation expires with the pending decision window", async () => {
+  const {db,env,tokens,req,record} = await setup();
+  await createDelegation(req(tokens.submitter,{record}),env);
+  await validateDelegationAuthority(req(tokens.validator,{outcome:"validated",evidence_reference:"evidence:authority",validation_basis:"Reviewed authority."}),env,record.record_id);
+  const activation = {
+    record_type:"delegation_lifecycle_event",schema_version:"0.1",event_id:"activate-confirmation-expiry",
+    event_type:"ACTIVATED",delegation_record_id:record.record_id,
+    occurred_at:"2020-01-01T00:00:00.000Z",effective_at:"2020-01-01T00:00:00.000Z",
+    actor:{actor_id:"prefix-admin",actor_type:"authorized_administrator"},
+    authority_reference:"authority:admin",reason_code:"DPR_ACTIVATED",evidence_references:["evidence:activation"]
+  };
+  await appendDelegationLifecycleEvent(req(tokens.admin,activation),env,record.record_id);
+  const action = {action_id:"action-expiring-confirmation",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",parameters:{format:"draft"}};
+  const pending = await authorizeTrajectoryAction(req(tokens.evaluator,{delegation_record_id:record.record_id,action,policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}}),env);
+  const pendingBody = await readJson(pending);
+  db.decisions.find(x=>x.decision_id===pendingBody.decision.decision_id).created_at = new Date(Date.now()-601000).toISOString();
+  const result = await invoke(confirmTrajectoryDecision,req(tokens.principal,{confirmation_reference:"confirmation:too-late"}),env,pendingBody.decision.decision_id);
+  assert.equal(result.status,410);
+  assert.equal((await readJson(result)).error.code,"CONFIRMATION_WINDOW_EXPIRED");
+  assert.equal(db.confirmations.length,0);
+});
