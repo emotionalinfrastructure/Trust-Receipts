@@ -172,9 +172,12 @@ try {
       "principal-bound human confirmation",
       "persisted ALLOW and one-time opaque permit issuance",
       "concurrent one-use permit claim: exactly one winner",
+      "single-permit idempotency: duplicate action digest rejected",
       "DPR read-back"
     ],
     claim_statuses:claims.map((result)=>result.status),
+    duplicate_authorization_status:idempotentReplay.status,
+    duplicate_authorization_error:idempotentReplay.body.error.code,
     provider_execution:"NOT_PERFORMED",
     claim_boundary:"pre-provider only"
   },null,2));
