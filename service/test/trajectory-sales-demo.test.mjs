@@ -25,6 +25,7 @@ for (const scenario of fixture.scenarios) {
       : fixture.lifecycle_events;
     const input = {
       record: fixture.delegation,
+      authorityValidationStatuses: { [fixture.delegation.record_id]: "validated" },
       lifecycleEvents: events,
       action: scenario.action,
       policy: fixture.policy,
