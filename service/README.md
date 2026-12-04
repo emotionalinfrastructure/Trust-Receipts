@@ -272,7 +272,8 @@ The Worker now exposes organization-scoped Trajectory Governance endpoints. API 
 | `GET /v1/trajectory/delegations/{record_id}` | `trajectory:dprs:read` | Read the DPR, authority attestation state, and lifecycle events |
 | `POST /v1/trajectory/delegations/{record_id}/authority-validation` | `trajectory:authority:validate` | Record a separate validator's decision; submitter key is rejected |
 | `POST /v1/trajectory/delegations/{record_id}/lifecycle-events` | `trajectory:lifecycle:write` and `trajectory:lifecycle:admin` | Append authorized administrator lifecycle events |
-| `POST /v1/trajectory/authorize` | `trajectory:authorize` | Load persisted evidence, evaluate an action, persist the decision, and issue an opaque permit only for ALLOW |\n| `POST /v1/trajectory/decisions/{decision_id}/confirm` | `trajectory:confirm` | Record principal-bound human confirmation for the exact action digest and recipient |\n| `POST /v1/trajectory/permits/claim` | `trajectory:permits:claim` | Revalidate current evidence and atomically consume a one-use permit before provider submission |
+| `POST /v1/trajectory/authorize` | `trajectory:authorize` | Load persisted evidence, evaluate an action, persist the decision, and issue an opaque permit only for ALLOW |
+| `POST /v1/trajectory/decisions/{decision_id}/confirm` | `trajectory:confirm` | Record principal-bound human confirmation for the exact action digest and recipient |\n| `POST /v1/trajectory/permits/claim` | `trajectory:permits:claim` | Revalidate current evidence and atomically consume a one-use permit before provider submission |
 
 The API contract is in `openapi.json`. Bootstrap scope values are validated against the supported scope list.
 
