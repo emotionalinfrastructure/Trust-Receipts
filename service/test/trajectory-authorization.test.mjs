@@ -296,3 +296,68 @@ test("returns indeterminate when an ancestor's own parent is missing", async () 
   assert.equal(result.decision.decision, "INDETERMINATE");
   assert.ok(result.decision.reason_codes.includes("PARENT_CHAIN_INCOMPLETE"));
 });
+
+
+test("allows a child to add further restrictive context constraints", async () => {
+  const parent = dpr({
+    record_id: "dpr-parent",
+    delegate: { delegate_id: "agent-parent", delegate_type: "ai_agent" },
+    scope: { ...dpr().scope, context_constraints: ["context.parent.v1"] },
+    subdelegation: { allowed: true, max_depth: 2 },
+  });
+  const child = dpr({
+    record_id: "dpr-child",
+    principal: { principal_id: "agent-parent", principal_type: "service_identity" },
+    scope: { ...dpr().scope, context_constraints: ["context.parent.v1", "context.child.v1"] },
+    parent_delegation: {
+      parent_record_id: "dpr-parent",
+      delegator_id: "agent-parent",
+      delegation_depth: 1,
+    },
+  });
+  const result = await evaluate({
+    record: child,
+    ancestors: [parent],
+    lifecycleEvents: [...activeEvent("dpr-parent"), ...activeEvent("dpr-child")],
+    contextConstraintResults: {
+      "context.parent.v1": { status: "satisfied" },
+      "context.child.v1": { status: "satisfied" },
+    },
+  });
+  assert.equal(result.decision.decision, "ALLOW");
+});
+
+test("marks revocation state as revoked when a parent delegation is revoked", async () => {
+  const parent = dpr({
+    record_id: "dpr-parent",
+    delegate: { delegate_id: "agent-parent", delegate_type: "ai_agent" },
+    subdelegation: { allowed: true, max_depth: 2 },
+  });
+  const child = dpr({
+    record_id: "dpr-child",
+    principal: { principal_id: "agent-parent", principal_type: "service_identity" },
+    parent_delegation: {
+      parent_record_id: "dpr-parent",
+      delegator_id: "agent-parent",
+      delegation_depth: 1,
+    },
+  });
+  const parentEvents = [
+    ...activeEvent("dpr-parent"),
+    {
+      ...activeEvent("dpr-parent")[0],
+      event_id: "parent-revoked",
+      event_type: "REVOKED",
+      occurred_at: "2026-12-04T11:00:00.000Z",
+      effective_at: "2026-12-04T11:00:00.000Z",
+      reason_code: "PARENT_REVOKED",
+    },
+  ];
+  const result = await evaluate({
+    record: child,
+    ancestors: [parent],
+    lifecycleEvents: [...parentEvents, ...activeEvent("dpr-child")],
+  });
+  assert.equal(result.decision.decision, "DENY");
+  assert.equal(result.decision.revalidation.revocation_state, "revoked");
+});
