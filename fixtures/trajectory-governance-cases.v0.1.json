@@ -1614,7 +1614,7 @@
         "post_correction_event_chain"
       ],
       "expected_result": "ORIGINAL_PRESERVED_CORRECTION_APPENDED",
-      "result_kind": "evidence",
+      "result_kind": "lifecycle",
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
       "traceability_note": "Tests append-only history preservation rather than only correction schema shape."
     },
