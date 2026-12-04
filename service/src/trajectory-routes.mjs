@@ -159,6 +159,8 @@ export async function appendDelegationLifecycleEvent(request, env, recordId) {
   const latestEffective = previous.reduce((max,item) => Math.max(max,Date.parse(item.effective_at)), Date.parse(stored.record.issued_at));
   if (Date.parse(event.effective_at) < latestEffective) fail(409, "BACKDATED_LIFECYCLE_EVENT", "Backdated lifecycle events require a governed correction workflow.");
   let state = "pending";
+  const recordExpiry = stored.record.temporal.expires_at ? Date.parse(stored.record.temporal.expires_at) : null;
+  if (recordExpiry !== null && Date.now() >= recordExpiry) state = "expired";
   for (const item of previous) {
     if (item.event_type === "ACTIVATED" && state === "pending") state = "active";
     else if (item.event_type === "SUSPENDED" && state === "active") state = "suspended";
@@ -166,6 +168,8 @@ export async function appendDelegationLifecycleEvent(request, env, recordId) {
     else if (item.event_type === "REVOKED") state = "revoked";
     else if (item.event_type === "EXPIRY_OBSERVED") state = "expired";
   }
+  if (event.event_type === "ACTIVATED" && recordExpiry !== null && Date.parse(event.effective_at) >= recordExpiry) fail(409, "ACTIVATION_AFTER_EXPIRY", "An expired delegation cannot be activated.");
+  if (event.event_type === "EXPIRY_OBSERVED" && (recordExpiry === null || Date.now() < recordExpiry || Date.parse(event.effective_at) < recordExpiry)) fail(409, "EXPIRY_NOT_ESTABLISHED", "Expiry observation requires a reached DPR expiry timestamp.");
   const transitions = { ACTIVATED: ["pending"], SUSPENDED: ["active"], SUSPENSION_LIFTED: ["suspended"], REVOKED: ["active","suspended"], EXPIRY_OBSERVED: ["active","suspended"] };
   if (!transitions[event.event_type]?.includes(state)) fail(409, "INVALID_LIFECYCLE_TRANSITION", "Event is not valid from lifecycle state " + state + ".");
   const digest = await digestCanonicalValue(event);
