@@ -10,7 +10,7 @@
 
 This module is the first executable semantic layer for the Trajectory Governance extension. It evaluates a proposed action against an immutable Delegation Provenance Record (DPR), supplied lifecycle events, supplied parent DPRs, scope restrictions, context-constraint results, confirmation evidence, and an identified policy version.
 
-The module is deliberately not described as an execution gateway. It does not retrieve authoritative records from D1, authenticate event issuers, verify DPR signatures, persist lifecycle events, issue an opaque bearer capability, atomically reserve a one-use permit, or call an external provider. Its `permit_id` is an identifier, not a credential. An ALLOW result is eligible for a subsequent permit-issuance step only after the calling runtime has completed authoritative revalidation and persistence.
+The module is deliberately not described as an execution gateway. It does not retrieve authoritative records from D1, authenticate event issuers, verify DPR signatures, persist lifecycle events through application routes, issue an opaque bearer capability, atomically reserve a one-use permit, or call an external provider. A candidate D1 migration now defines append-only DPR, lifecycle-event, and decision tables plus constrained permit state and permit-event tables; the migration has not yet been applied or exercised against a D1 database. Its `permit_id` is an identifier, not a credential. An ALLOW result is eligible for a subsequent permit-issuance step only after the calling runtime has completed authoritative revalidation and persistence.
 
 The module therefore MUST NOT be used as the sole control preventing an external action until the runtime integration described in Section 8 is implemented.
 
@@ -122,11 +122,11 @@ A caller must not translate a module result directly into an external side effec
 
 The next implementation increment must integrate this evaluator into the existing service without creating a parallel authorization stack:
 
-1. Add append-only D1 tables for DPRs and lifecycle events, with unique record/event identifiers and no update/delete application path.
+1. Apply and verify the candidate D1 migration `service/migrations/0002_trajectory_governance.sql`; confirm the append-only triggers and permit state-transition constraints on the target D1/SQLite runtime.
 2. Add authenticated write/read routes and schema validation for DPR and lifecycle event ingestion.
 3. Load the DPR chain and all relevant lifecycle events from D1 at decision time; verify authority provenance and event authenticity according to a declared trust profile.
 4. Invoke the semantic evaluator and persist the immutable authorization decision.
-5. For ALLOW only, create a high-entropy opaque permit token, store only its hash, bind it to the decision ID and request digest, and enforce a one-use state transition.
+5. For ALLOW only, create a high-entropy opaque permit token, store only its hash, bind it to the decision ID and request digest, and atomically claim the one-use state before any provider operation.
 6. Add a pre-provider execution authorization endpoint or adapter that re-reads current lifecycle/revocation state and atomically claims the permit before the provider call.
 7. Make the provider adapter record execution outcomes separately. A timeout after submission must become OUTCOME_UNKNOWN until reconciled; it must not be rewritten as an authorization denial.
 8. Add concurrency, replay, revocation-race, and provider-timeout integration tests before claiming runtime enforcement.
@@ -136,3 +136,17 @@ Where the external provider does not support an atomic authorization-and-executi
 ## 9. Claim boundary
 
 At this version, the repository contains a semantic evaluator implementation candidate and an authored regression-test suite. It does not yet contain a complete Trajectory Governance runtime. No extension-conformance, certification, independent-evaluation, or production-enforcement claim is supported by this artifact alone.
+
+
+## 10. Persistence migration addendum
+
+A candidate D1 migration, `service/migrations/0002_trajectory_governance.sql`, now defines:
+- `trajectory_dprs` with immutable-record triggers and a parent-record foreign key.
+- `trajectory_lifecycle_events` with append-only update/delete protection.
+- `trajectory_authorization_decisions` with append-only update/delete protection.
+- `trajectory_permits` storing only a token hash, action digest, expiry, and constrained one-way state.
+- `trajectory_permit_events` with append-only update/delete protection.
+
+The permit state is intentionally operational rather than append-only: an ISSUED permit can transition once to CLAIMED, REVOKED, or EXPIRED. A CLAIMED permit cannot return to ISSUED. The schema also prevents mutation of permit identity, token hash, action binding, issue time, expiry, and claimed timestamp except for the one allowed claim transition.
+
+**Migration status:** committed but not yet applied to a D1 database or tested against the production Cloudflare D1 runtime. SQL triggers are defense-in-depth; application authorization, transaction boundaries, and provider mediation remain necessary.
