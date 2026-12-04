@@ -188,9 +188,11 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal(firstBody.decision.decision,"REQUIRE_CONFIRMATION");
   assert.equal(firstBody.confirmation_required,true);
 
-  const confirmed = await confirmTrajectoryDecision(req(tokens.principal,{
-    confirmation_reference:"confirmation:principal-approval"
-  }),env,firstBody.decision.decision_id);
+  const confirmRequest = new Request("https://api.example/v1/trajectory/decisions/"+firstBody.decision.decision_id+"/confirm", {
+    method:"POST",headers:{authorization:"Bearer "+tokens.principal,"content-type":"application/json"},
+    body:JSON.stringify({confirmation_reference:"confirmation:principal-approval"})
+  });
+  const confirmed = await worker.fetch(confirmRequest,env);
   assert.equal(confirmed.status,201);
   assert.equal(db.confirmations.length,1);
 
@@ -207,9 +209,11 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal(db.decisions.length,2);
   assert.equal(db.decisions[1].decision,"ALLOW");
 
-  const claimed = await invoke(claimTrajectoryPermit,req(tokens.claimer,{
-    execution_permit:body.execution_permit,request_digest:body.request_digest
-  }),env);
+  const claimRequest = new Request("https://api.example/v1/trajectory/permits/claim", {
+    method:"POST",headers:{authorization:"Bearer "+tokens.claimer,"content-type":"application/json"},
+    body:JSON.stringify({execution_permit:body.execution_permit,request_digest:body.request_digest})
+  });
+  const claimed = await worker.fetch(claimRequest,env);
   const claimBody = await readJson(claimed);
   assert.equal(claimed.status,201,JSON.stringify(claimBody));
   assert.equal(claimBody.claim_status,"CLAIMED");
