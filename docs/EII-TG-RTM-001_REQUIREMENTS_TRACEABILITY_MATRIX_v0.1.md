@@ -383,7 +383,7 @@ Additional authenticated runtime work:
 Latest verified CI on commit `9b7fde08709995d5b7a793a669767f5aabba2719`:
 - Operational-service workflow [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758): passed.
 - Candidate-implementation workflow [47428725820](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725820): passed.
-- 51/51 Node tests passed.
+- 63/63 Node tests passed.
 - Configuration validation, OpenAPI validation, clean local D1 migration application, synthetic sales demo, and Wrangler dry-run bundle passed.
 
 The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not been deployed to production D1 or a production Worker. Lifecycle mutation is serialized through a versioned lifecycle head and permit claims are bound to the issued lifecycle versions. Concurrent permit claim is verified against local D1; a cross-process concurrent lifecycle-update and revocation-versus-claim stress suite remains a release gate.
@@ -391,7 +391,7 @@ The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not be
 
 ## 2026-12-04 — verified local-D1 integration and concurrent claim
 
-GitHub Actions workflow [47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391) passed 58 Node tests, clean local application of all D1 migrations through 0007, authenticated Worker integration against D1, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409. It also verifies duplicate authorization for the same canonical action digest returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
+GitHub Actions workflow [47433082138](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47433082138) passed 63 Node tests, clean local application of all D1 migrations through 0008, authenticated Worker integration against D1, API-key creation/inventory/revocation, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409. It also verifies duplicate authorization for the same canonical action digest returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
 
 Candidate workflow [47432070373](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070373) also passed on Python 3.10 and 3.12, including schema/fixture validation, unit tests, conformance vectors, example receipt, and release verification; browser/Python digest parity passed on Python 3.12. This evidence applies to the candidate branch and local D1 only. No production database migration, production Worker deployment, provider execution, or provider outcome verification is claimed.
 
