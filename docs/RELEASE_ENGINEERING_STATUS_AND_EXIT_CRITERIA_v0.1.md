@@ -29,9 +29,9 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Opaque permits | ALLOW decisions issue a cryptographically random short-lived token; only token hash is stored; claim route revalidates and atomically transitions ISSUED to CLAIMED | Implemented in candidate Worker; clean-local D1 and route tests required on latest head; not deployed to production |
 | Provider boundary | Claim route is pre-provider only; no provider adapter, execution submission, outcome evidence, or reconciliation | Not implemented; production NO-GO |
 | Sales demonstration | Synthetic evaluator runner plus route tests for persisted DPR, independent validation, lifecycle, confirmation, permit issuance, claim, replay rejection, and revocation-before-claim | Synthetic test evidence only; no customer data or provider execution |
-| Node service tests | Route, evaluator, validator, and demo regression suites run in service CI | Latest run must be checked against the current branch head |
+| Node service tests | 51 Node tests passed on the latest verified commit | Passed in operational-service CI |
 | Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
-| Production deployment | No verified deployment of this extension | Not deployed |
+| Production deployment | No verified production D1 migration or Worker deployment | Not deployed |
 | Independent evaluation | No independent pilot, security review, inter-rater study, or conformance report | Not performed |
 
 ## 3. Engineering corrections required before integration
@@ -216,3 +216,27 @@ The runtime now supports the following authenticated sequence:
 Operational-service workflow run [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758) is running on commit `9b7fde08709995d5b7a793a669767f5aabba2719`. At the latest check, configuration validation, OpenAPI validation, all service tests, clean-local application of all D1 migrations, the synthetic sales demonstration, and Worker dry-run bundling had succeeded; GitHub Actions had not yet reported the job's final completed state.
 
 This verifies the candidate code and local D1 migration only. It does not mean the production database was migrated or the Worker was deployed. Production deployment remains gated on Cloudflare credentials, actual D1 database resolution, runtime issuer secrets, deployment variables, and a successful public smoke test.
+
+
+## 9. Latest verified release checks
+
+On commit `9b7fde08709995d5b7a793a669767f5aabba2719`:
+
+- Operational-service workflow [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758) passed.
+- Candidate-implementation workflow [47428725820](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725820) passed.
+- All 51 Node tests passed.
+- Candidate configuration and OpenAPI validation passed.
+- All committed D1 migrations applied to a clean local database.
+- The synthetic sales demonstration passed.
+- Wrangler dry-run bundling passed.
+
+This is CI evidence for the repository commit. It is not production deployment evidence.
+
+## 10. Remaining release blockers
+
+1. **Lifecycle race safety:** lifecycle transition validation reads history and then appends an event. A concurrent revocation can race with permit claim revalidation. Add a transaction-safe lifecycle version/head mechanism and a true concurrent race test before consequential execution use.
+2. **Provider mediation:** the service claims a permit but does not call or verify an external provider. The integrating executor must be constrained to the claimed digest, and provider outcomes must be recorded separately.
+3. **Policy governance:** policy ID/version are caller-declared. A centrally administered, versioned policy registry is not implemented.
+4. **Context constraints:** any DPR with context constraints is rejected because no trusted context-evidence registry exists.
+5. **Independent assurance:** no external security review, full adversarial catalog execution, independent pilot, or conformance assessment has been completed.
+6. **Production environment:** no production D1 migration, Worker deployment, issuer/key configuration verification, live smoke test, or operational incident/restore drill has been evidenced.
