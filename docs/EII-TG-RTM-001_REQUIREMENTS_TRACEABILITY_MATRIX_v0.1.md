@@ -321,3 +321,14 @@ Database triggers reject UPDATE/DELETE against DPRs, lifecycle events, authoriza
 **Status boundary:** This is a migration artifact, not evidence of applied storage. The migration has not been applied to D1, tested against the target SQLite/D1 runtime, or connected to authenticated service routes. No atomic permit claim or provider mediation is implemented. The 13 Node evaluator tests remain authored but not confirmed executed.
 
 **Updated determination:** Semantic evaluator code, 17 authored Node tests, and a candidate D1 persistence migration now exist in the extension branch. No confirmed test execution, D1 migration application, authenticated persistence path, runtime execution gate, independent evaluation, or extension conformance has been established.
+
+
+## 2026-12-04 release-engineering update
+
+- Added a separate evaluator input for independently established authority-validation status. Submitted DPR self-assertion is no longer treated as sufficient by the evaluator.
+- Added strict candidate runtime validators for DPR and lifecycle-event intake, plus Node tests for pending intake, self-asserted validation rejection, unsupported fields, lifecycle evidence references, and revocation actor class.
+- Added a populated but explicitly synthetic sales dataset and executable evaluator demonstration. This is not an API, persistence, permit, or provider execution test.
+- Added a clean-local D1 migration step to service CI. Migration status remains unverified until the workflow completes successfully.
+- The service suite has a verified 31/31 pass on commit 7122132. Later commits added authority-attestation and validator tests; the first run exposed two RFC 3339 validator failures, which were corrected in commit 5051ff0. A green run on the corrected code is still required.
+- The 62 adversarial catalog cases remain NOT_EXECUTED. Do not infer execution from the sales demo's three passing scenarios.
+- Runtime routes, D1-backed authority-status loading, authenticated lifecycle ingestion, persisted decisions, opaque token issuance, atomic one-use claim, pre-provider revalidation, and provider outcome reconciliation remain NOT_IMPLEMENTED.
