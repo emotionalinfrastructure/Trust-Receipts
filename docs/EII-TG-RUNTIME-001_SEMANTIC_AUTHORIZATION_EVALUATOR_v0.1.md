@@ -155,3 +155,21 @@ The permit state is intentionally operational rather than append-only: an ISSUED
 ### Additional regression coverage
 
 The suite now also covers future-dated confirmation rejection, incomplete multi-level parent chains, additive child context restrictions, and propagation of parent revocation into the decision's revocation-state field.
+
+## Engineering addendum — trusted authority validation input (2026-12-04)
+
+The evaluator no longer treats the submitted DPR's own `authority_source.validation_status` field as sufficient proof of authority. It accepts a separate `authorityValidationStatuses` map keyed by DPR record ID. The caller must derive this map from independently authenticated and persisted authority-validation evidence. Missing or pending status yields `INDETERMINATE`; an independently established invalid status yields `DENY`.
+
+A runtime structural validator was added for DPR and lifecycle-event submissions. It rejects submitter-supplied `validated` status and requires pending or invalid at intake. Tests cover the synthetic sales fixture, unsupported properties, required evidence references, and revocation actor class.
+
+**Important limitation:** The separate map is only a function input in this candidate. There is no authenticated API route, trusted D1 read path, or role-separated authority-validation workflow yet. A caller that can directly invoke the evaluator and fabricate the map can still influence the result. This module is not an authorization boundary until integrated behind authenticated service code that loads the map from trusted persistence.
+
+A synthetic sales demonstration dataset and executable runner were added. It covers an in-scope action after action-bound confirmation, an external-recipient denial, and a revoked-delegation denial. It does not call the Worker API, write D1 records, issue a bearer token, or call a provider.
+
+The service CI workflow now includes:
+- Node service tests;
+- local D1 migration application to a clean database;
+- the synthetic Trajectory Governance demo;
+- Wrangler dry-run bundling.
+
+The latest completed workflow before the RFC 3339 validator correction exposed two validator fixture failures. The correction is committed, but the resulting CI run must pass before these new checks can be reported as green.
