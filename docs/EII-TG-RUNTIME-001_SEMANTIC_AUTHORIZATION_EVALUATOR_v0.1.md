@@ -75,7 +75,7 @@ The evaluator distinguishes a revoked delegation from other lifecycle failures i
 The current implementation treats the supplied ancestor list as root-to-immediate-parent order. Each parent must be active in the supplied lifecycle event set, and the child's parent reference and delegator identity must match the adjacent parent record.
 
 The child must not:
-- Add actions, resources, or recipients outside the parent's allowed sets.
+- Add actions, resources, or recipients outside the parent's allowed sets; it may add further restrictive context constraints but may not remove parent constraints.
 - Exceed the parent's consequence ceiling.
 - Remove parent-denied actions, resources, or recipients from its own deny set.
 - Change the inherited purpose code.
@@ -87,7 +87,7 @@ This is a deliberately strict exact-match profile. Wildcard resource semantics, 
 
 ## 6. Candidate regression tests
 
-The test file contains 15 deterministic cases covering:
+The test file contains 17 deterministic cases covering:
 - An in-scope ALLOW and permit metadata.
 - Explicit deny-overrides.
 - Resource-scope denial.
@@ -150,3 +150,8 @@ A candidate D1 migration, `service/migrations/0002_trajectory_governance.sql`, n
 The permit state is intentionally operational rather than append-only: an ISSUED permit can transition once to CLAIMED, REVOKED, or EXPIRED. A CLAIMED permit cannot return to ISSUED. The schema also prevents mutation of permit identity, token hash, action binding, issue time, expiry, and claimed timestamp except for the one allowed claim transition.
 
 **Migration status:** committed but not yet applied to a D1 database or tested against the production Cloudflare D1 runtime. SQL triggers are defense-in-depth; application authorization, transaction boundaries, and provider mediation remain necessary.
+
+
+### Additional regression coverage
+
+The suite now also covers future-dated confirmation rejection, incomplete multi-level parent chains, additive child context restrictions, and propagation of parent revocation into the decision's revocation-state field.
