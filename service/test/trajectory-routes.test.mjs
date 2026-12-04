@@ -44,6 +44,7 @@ class MemoryD1 {
           return db.decisions.find(x => x.organization_id === values[0] && x.decision_id === values[1]) ?? null;
         }
         if (sql.includes("FROM trajectory_human_confirmation_events")) {
+          if (sql.includes("event_id = ?")) return db.confirmations.find(x => x.organization_id === values[0] && x.delegation_record_id === values[1] && x.event_id === values[2] && x.action_digest === values[3] && x.recipient === values[4]) ?? null;
           return db.confirmations.find(x => x.organization_id === values[0] && x.delegation_record_id === values[1] && x.decision_id === values[2] && x.action_digest === values[3] && x.recipient === values[4]) ?? null;
         }
         if (sql.includes("FROM trajectory_authority_validation_events") && sql.includes("outcome")) {
