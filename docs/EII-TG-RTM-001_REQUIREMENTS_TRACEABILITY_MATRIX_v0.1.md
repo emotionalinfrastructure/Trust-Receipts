@@ -378,6 +378,7 @@ Additional authenticated runtime work:
 - Authorization issues a short-lived opaque token only for ALLOW; only the token hash is persisted.
 - Permit claim reloads current DPR ancestry, authority attestations, lifecycle history, action snapshot, and the exact consumed confirmation event before an atomic one-use state transition.
 - Permit claim explicitly does not call the external provider. Provider submission and outcome remain outside this service.
+- Migration 0006 enforces one ISSUED or CLAIMED permit per organization-scoped action digest. The D1 integration workflow now verifies that repeating authorization for the same non-confirmation action returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
 
 Latest verified CI on commit `9b7fde08709995d5b7a793a669767f5aabba2719`:
 - Operational-service workflow [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758): passed.
