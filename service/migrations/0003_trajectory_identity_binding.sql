@@ -15,3 +15,40 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_permit_single_claim
 CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_permit_single_issue
   ON trajectory_permit_events (permit_id)
   WHERE event_type = 'ISSUED';
+
+-- Human/principal confirmation is an independent append-only attestation.
+-- The confirming credential must be bound to the DPR principal identity.
+CREATE TABLE IF NOT EXISTS trajectory_human_confirmation_events (
+  event_id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL,
+  decision_id TEXT NOT NULL,
+  delegation_record_id TEXT NOT NULL,
+  action_digest TEXT NOT NULL CHECK (
+    length(action_digest) = 71 AND substr(action_digest, 1, 7) = 'sha256:'
+  ),
+  recipient TEXT,
+  confirmer_subject_id TEXT NOT NULL,
+  confirmer_key_prefix TEXT NOT NULL,
+  confirmation_reference TEXT NOT NULL,
+  confirmed_at TEXT NOT NULL,
+  event_json TEXT NOT NULL,
+  FOREIGN KEY (decision_id) REFERENCES trajectory_authorization_decisions (decision_id),
+  FOREIGN KEY (organization_id, delegation_record_id)
+    REFERENCES trajectory_dprs (organization_id, record_id),
+  UNIQUE (decision_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_trajectory_confirmation_action
+  ON trajectory_human_confirmation_events (organization_id, delegation_record_id, action_digest);
+
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_confirmations_no_update
+BEFORE UPDATE ON trajectory_human_confirmation_events
+BEGIN
+  SELECT RAISE(ABORT, 'trajectory human confirmation events are append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_trajectory_confirmations_no_delete
+BEFORE DELETE ON trajectory_human_confirmation_events
+BEGIN
+  SELECT RAISE(ABORT, 'trajectory human confirmation events are append-only');
+END;
