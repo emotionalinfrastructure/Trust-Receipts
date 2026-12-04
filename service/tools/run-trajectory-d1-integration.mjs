@@ -10,14 +10,16 @@ const tokens = {
   validator:"ci-trajectory-validator-token",
   admin:"ci-trajectory-admin-token",
   delegate:"ci-trajectory-delegate-token",
-  principal:"ci-trajectory-principal-token"
+  principal:"ci-trajectory-principal-token",
+  adminKeys:"ci-trajectory-admin-keys-token"
 };
 const keys = [
   {name:"submitter",prefix:"ci-submit-001",scopes:["trajectory:dprs:write","trajectory:dprs:read"],subjectId:null,subjectType:null},
   {name:"validator",prefix:"ci-validator-001",scopes:["trajectory:authority:validate"],subjectId:null,subjectType:null},
   {name:"admin",prefix:"ci-admin-001",scopes:["trajectory:lifecycle:write","trajectory:lifecycle:admin"],subjectId:null,subjectType:null},
   {name:"delegate",prefix:"ci-delegate-001",scopes:["trajectory:authorize","trajectory:permits:claim"],subjectId:fixture.delegation.delegate.delegate_id,subjectType:"delegate"},
-  {name:"principal",prefix:"ci-principal-001",scopes:["trajectory:confirm"],subjectId:fixture.delegation.principal.principal_id,subjectType:"organization"}
+  {name:"principal",prefix:"ci-principal-001",scopes:["trajectory:confirm"],subjectId:fixture.delegation.principal.principal_id,subjectType:"organization"},
+  {name:"adminKeys",prefix:"ci-admin-keys-001",scopes:["admin:keys:write","admin:keys:read","admin:keys:revoke"],subjectId:null,subjectType:null}
 ];
 const quote = (value) => value === null || value === undefined ? "NULL" : "'" + String(value).replaceAll("'","''") + "'";
 const hash = (value) => createHash("sha256").update(value).digest("hex");
@@ -73,6 +75,20 @@ function assert(condition,message) {
 }
 try {
   await waitForWorker();
+
+  const provisioned = await api("POST","/v1/admin/api-keys",tokens.adminKeys,{
+    label:"CI provisioned delegate",
+    scopes:["trajectory:authorize","trajectory:permits:claim"],
+    subject_id:fixture.delegation.delegate.delegate_id,
+    subject_type:"delegate"
+  });
+  assert(provisioned.status===201 && typeof provisioned.body.api_key==="string","API key provisioning failed: "+JSON.stringify(provisioned.body));
+  const inventory = await api("GET","/v1/admin/api-keys",tokens.adminKeys);
+  assert(inventory.status===200 && inventory.body.api_keys.some(key=>key.key_prefix===provisioned.body.key_prefix),"API key inventory did not include the created key.");
+  assert(!JSON.stringify(inventory.body).includes("key_hash"),"API key inventory leaked a key hash.");
+  const revokedKey = await api("POST","/v1/admin/api-keys/"+provisioned.body.key_prefix+"/revoke",tokens.adminKeys,{});
+  assert(revokedKey.status===200 && revokedKey.body.status==="revoked","API key revocation failed: "+JSON.stringify(revokedKey.body));
+
   const record = structuredClone(fixture.delegation);
   record.record_id = "dpr-ci-" + randomUUID();
   record.authority_source.validation_status = "pending";
@@ -166,6 +182,7 @@ try {
     database:"local D1",
     organization_id:organizationId,
     checks:[
+      "API key creation, inventory, and revocation",
       "authenticated DPR intake",
       "independent authority attestation",
       "administrator lifecycle activation",
@@ -175,6 +192,7 @@ try {
       "single-permit idempotency: duplicate action digest rejected",
       "DPR read-back"
     ],
+    api_key_management_statuses:[provisioned.status,inventory.status,revokedKey.status],
     claim_statuses:claims.map((result)=>result.status),
     duplicate_authorization_status:idempotentReplay.status,
     duplicate_authorization_error:idempotentReplay.body.error.code,
