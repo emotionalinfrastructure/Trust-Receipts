@@ -1,7 +1,7 @@
 # Release Engineering Status and Exit Criteria
 
 **Workstream:** Trajectory Governance extension for AI Trust Receipt
-**Status:** Engineering remediation in progress; not a release candidate
+**Status:** Integrated engineering candidate; production release remains NO-GO
 **Branch:** feature/trajectory-governance-extension-v0.1
 **Pull request:** https://github.com/emotionalinfrastructure/Trust-Receipts/pull/31
 **Status date:** 2026-12-04
@@ -10,7 +10,7 @@
 
 This branch contains a candidate specification, JSON Schema contracts, requirements traceability, a semantic authorization evaluator, a candidate D1 migration, evaluator tests, and a synthetic sales demonstration. It is not yet an integrated, deployable Trajectory Governance runtime.
 
-The evaluator is connected to authenticated Worker routes for DPR submission/retrieval, separate authority attestation, administrator-only lifecycle-event ingestion, principal-bound confirmation, authorization decisions, opaque permit issuance, and one-use permit claim. Authorization credentials are bound to the delegate identity; confirmation credentials are bound to the DPR principal identity. The claim route reloads current DPR ancestry, authority attestations, lifecycle events, confirmation evidence, and action digest before an atomic one-use claim. The service still does not call, mediate, or verify an external provider. The migrations have passed clean-local CI application but have not been applied to production D1.
+The evaluator is connected to authenticated Worker routes for DPR submission/retrieval, separate authority attestation, administrator-only lifecycle-event ingestion, principal-bound confirmation, authorization decisions, opaque permit issuance, and one-use permit claim. Authorization credentials are bound to the delegate identity; confirmation credentials are bound to the DPR principal identity. The claim route reloads current DPR ancestry, authority attestations, lifecycle events, confirmation evidence, and action digest before a conditional one-use claim. The service still does not call, mediate, or verify an external provider. All committed D1 migrations have passed clean-local CI application; production D1 has not been migrated.
 
 The existing AI Trust Receipt service is a separate operational service. A successful deployment of that service is not evidence that Trajectory Governance is enforced.
 
@@ -52,7 +52,7 @@ Invalid or unverifiable lifecycle history must fail closed as DENY or INDETERMIN
 
 ### 3.3 Permit issuance and provider execution are separate controls
 
-The Worker now issues a short-lived opaque token only when the persisted evaluator decision is ALLOW. The plaintext token is returned once; D1 stores its SHA-256 hash with organization, decision, action digest, and expiry. The claim route requires a delegate-bound API credential, reloads the current delegation chain, independent authority validation, lifecycle history, and principal confirmation, re-evaluates the exact stored action, then conditionally transitions the permit from ISSUED to CLAIMED and records append-only evidence in a D1 batch. A unique index prevents more than one claim event per permit. Revocation or failed revalidation changes an unclaimed permit to REVOKED; expiry changes it to EXPIRED.
+The Worker now issues a short-lived opaque token only when the persisted evaluator decision is ALLOW. The plaintext token is returned once; D1 stores its SHA-256 hash with organization, decision, action digest, and expiry. The claim route requires a delegate-bound API credential, reloads the current delegation chain, independent authority validation, lifecycle history, and principal confirmation, re-evaluates the stored action, then conditionally transitions the permit from ISSUED to CLAIMED and records append-only evidence in a D1 batch. A unique index prevents more than one claim event per permit. Revocation or failed revalidation changes an unclaimed permit to REVOKED; expiry changes it to EXPIRED. Clean-local migration application and Worker test coverage have passed in CI.
 
 This is a pre-provider authorization claim, not provider mediation. The service does not submit an external action, prove that the caller used the exact claimed action, verify provider receipt, or reconcile provider outcomes. A timeout after provider submission must be OUTCOME_UNKNOWN until independently reconciled. The D1 batch and triggers are defense-in-depth; concurrency behavior still requires dedicated concurrent-request tests against the D1 runtime.
 
@@ -209,21 +209,21 @@ The runtime now supports the following authenticated sequence:
 7. An `ALLOW` decision persists with a short-lived opaque permit. Only its hash is stored. A single-use confirmation consumption record is committed with issuance.
 8. The delegate-bound claim endpoint revalidates current persisted state and atomically consumes the permit. Replay, digest mismatch, expired permits, and revoked authority are rejected.
 
-**No provider call is performed.** The API's claim response reports `provider_execution: NOT_PERFORMED`. An integration must bind the claimed digest to the exact provider request and record provider submission and outcome in a separately verified execution adapter before this can be considered end-to-end execution governance.
+**No provider call is performed.** The API claim response reports `provider_execution: NOT_PERFORMED`. An integration must bind the claimed digest to the exact provider request and record provider submission and outcome in a separately verified execution adapter before this can be considered end-to-end execution governance.
 
 ### Latest branch-head CI evidence
 
-Operational-service workflow run [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758) is running on commit `9b7fde08709995d5b7a793a669767f5aabba2719`. At the latest check, configuration validation, OpenAPI validation, all service tests, clean-local application of all D1 migrations, the synthetic sales demonstration, and Worker dry-run bundling had succeeded; GitHub Actions had not yet reported the job's final completed state.
+Operational-service workflow run [47428967390](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428967390) completed successfully on commit `0cca0e202d7d8a7d83c520bc9944507b8ed0f8d7`. Configuration validation, OpenAPI validation, all service tests, clean-local application of all D1 migrations, the synthetic sales demonstration, and Worker dry-run bundling all passed. A subsequent documentation-only update triggered fresh workflows; their final results are pending.
 
 This verifies the candidate code and local D1 migration only. It does not mean the production database was migrated or the Worker was deployed. Production deployment remains gated on Cloudflare credentials, actual D1 database resolution, runtime issuer secrets, deployment variables, and a successful public smoke test.
 
 
 ## 9. Latest verified release checks
 
-On commit `9b7fde08709995d5b7a793a669767f5aabba2719`:
+On commit `0cca0e202d7d8a7d83c520bc9944507b8ed0f8d7`:
 
-- Operational-service workflow [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758) passed.
-- Candidate-implementation workflow [47428725820](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725820) passed.
+- Operational-service workflow [47428967390](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428967390) passed.
+- Candidate-implementation workflow [47428967384](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428967384) completed Python 3.12 successfully; Python 3.10 was cancelled during matrix execution and has been queued for a separate rerun.
 - All 51 Node tests passed.
 - Candidate configuration and OpenAPI validation passed.
 - All committed D1 migrations applied to a clean local database.
