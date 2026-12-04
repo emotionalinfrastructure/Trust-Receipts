@@ -34,6 +34,12 @@ const DEFAULT_SCOPES = [
   "remedies:manage",
 ];
 const ADDITIONAL_SCOPES = [
+  "trajectory:dprs:write",
+  "trajectory:dprs:read",
+  "trajectory:authority:validate",
+  "trajectory:lifecycle:write",
+  "trajectory:lifecycle:admin",
+  "trajectory:authorize",
 ];
 const ALLOWED_SCOPES = [...DEFAULT_SCOPES, ...ADDITIONAL_SCOPES];
 
