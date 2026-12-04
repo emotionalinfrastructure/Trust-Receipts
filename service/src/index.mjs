@@ -137,7 +137,7 @@ async function requireApiKey(request, env, requiredScope) {
   if (!token) throw new HttpError(401, "AUTHENTICATION_REQUIRED", "A bearer API key is required.");
   const hash = await sha256Text(token);
   const row = await env.DB.prepare(
-    "SELECT key_hash, organization_id, label, scopes_json, status FROM api_keys WHERE key_hash = ?",
+    "SELECT key_hash, key_prefix, organization_id, label, scopes_json, status, subject_id, subject_type FROM api_keys WHERE key_hash = ?",
   )
     .bind(hash)
     .first();
