@@ -196,7 +196,7 @@ The two current GitHub Actions workflows passed on branch revision `78b79ade54fd
 - Operational-service workflow [47432070391](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47432070391):
   - 58 Node tests passed; 0 failed.
   - Candidate configuration and OpenAPI validation passed.
-  - All D1 migrations through 0006 applied to a clean local D1 database.
+  - All D1 migrations through 0007 applied to a clean local D1 database.
   - Authenticated Worker integration against local D1 passed.
   - Two simultaneous claims for the same permit produced exactly one 201 success and one 409 conflict.
   - Repeated authorization for the same non-confirmation action digest returned `409 ACTION_PERMIT_ALREADY_ISSUED`.
