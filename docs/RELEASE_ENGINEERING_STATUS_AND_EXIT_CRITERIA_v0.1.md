@@ -10,7 +10,7 @@
 
 This branch contains a candidate specification, JSON Schema contracts, requirements traceability, a semantic authorization evaluator, a candidate D1 migration, evaluator tests, and a synthetic sales demonstration. It is not yet an integrated, deployable Trajectory Governance runtime.
 
-The evaluator is now connected to authenticated Worker routes for DPR submission/retrieval, separate authority attestation, administrator-only lifecycle-event ingestion, and persisted authorization decisions. The routes use organization-scoped API keys and D1 persistence. The extension still does not issue an executable permit, atomically claim a one-use permit, revalidate at a provider boundary, or invoke/mediate an external provider. The migration has passed clean-local CI application but has not been applied to the production D1 database.
+The evaluator is connected to authenticated Worker routes for DPR submission/retrieval, separate authority attestation, administrator-only lifecycle-event ingestion, principal-bound confirmation, authorization decisions, opaque permit issuance, and one-use permit claim. Authorization credentials are bound to the delegate identity; confirmation credentials are bound to the DPR principal identity. The claim route reloads current DPR ancestry, authority attestations, lifecycle events, confirmation evidence, and action digest before an atomic one-use claim. The service still does not call, mediate, or verify an external provider. The migrations have passed clean-local CI application but have not been applied to production D1.
 
 The existing AI Trust Receipt service is a separate operational service. A successful deployment of that service is not evidence that Trajectory Governance is enforced.
 
@@ -26,9 +26,9 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Authority validation | Separate scoped API route, distinct submitter/validator key check, append-only D1 event, unique one-attestation-per-DPR index | Implemented as organizational attestation; evidence truth is not independently proven |
 | Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, transition checks, future/backdated/correction rejection | Partial; principal identity binding and atomic concurrent-transition control remain incomplete |
 | D1 schema | DPR, authority-validation, lifecycle, decision, and permit tables; unique authority attestation index | Clean-local migration passed CI; production migration not applied |
-| Opaque permits | Migration stores token hash and constrains state transitions | Not implemented in application code; no issuance or atomic claim endpoint |
-| Provider boundary | No provider adapter in this extension | Not implemented |
-| Sales demonstration | Synthetic allow, external-recipient denial, and revoked-delegation cases | Evaluator demonstration only; no live API, database, or provider call |
+| Opaque permits | ALLOW decisions issue a cryptographically random short-lived token; only token hash is stored; claim route revalidates and atomically transitions ISSUED to CLAIMED | Implemented in candidate Worker; clean-local D1 and route tests required on latest head; not deployed to production |
+| Provider boundary | Claim route is pre-provider only; no provider adapter, execution submission, outcome evidence, or reconciliation | Not implemented; production NO-GO |
+| Sales demonstration | Synthetic evaluator runner plus route tests for persisted DPR, independent validation, lifecycle, confirmation, permit issuance, claim, replay rejection, and revocation-before-claim | Synthetic test evidence only; no customer data or provider execution |
 | Node service tests | Route, evaluator, validator, and demo regression suites run in service CI | Latest run must be checked against the current branch head |
 | Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
 | Production deployment | No verified deployment of this extension | Not deployed |
@@ -46,15 +46,15 @@ The Worker authorization route now loads this status from the append-only D1 val
 
 ### 3.2 Lifecycle events require deterministic state-machine enforcement
 
-The current route enforces a restricted administrator-only event profile, allowed transitions, a 30-second future timestamp tolerance, and rejection of future-effective, backdated, duplicate, and correction events. Principal-to-API-key identity binding is not implemented. Transition validation currently reads event history before inserting; it is not yet protected by a compare-and-swap lifecycle-head record or equivalent transaction-safe concurrency control. Concurrent state-changing requests therefore remain a release blocker. Equal effective timestamps and clock-source governance require additional normative definition.
+The current route enforces a restricted administrator-only event profile, allowed transitions, a 30-second future timestamp tolerance for occurrence time, and rejection of future-effective, backdated, duplicate, and correction events. Lifecycle principal actors are not accepted because a principal identity binding for that event channel is not implemented; principal-bound identity is implemented separately for confirmation. Transition validation reads event history before inserting and is not yet protected by a compare-and-swap lifecycle-head record or equivalent transaction-safe concurrency control. Concurrent state-changing requests therefore remain a release blocker. Equal effective timestamps and clock-source governance require additional normative definition.
 
 Invalid or unverifiable lifecycle history must fail closed as DENY or INDETERMINATE under a documented rule. It must never silently become active.
 
 ### 3.3 Permit issuance and provider execution are separate controls
 
-The evaluator's permit_issuance_eligible result is not an executable permit. A release implementation must persist the decision and action digest; generate a cryptographically random opaque token; persist only a one-way token hash with organization, decision, digest, and expiry binding; atomically claim the permit before provider submission; re-read lifecycle and revocation state at the execution boundary; verify the exact action and parameters; prevent concurrent claims and replay; and record provider submission and outcome separately.
+The Worker now issues a short-lived opaque token only when the persisted evaluator decision is ALLOW. The plaintext token is returned once; D1 stores its SHA-256 hash with organization, decision, action digest, and expiry. The claim route requires a delegate-bound API credential, reloads the current delegation chain, independent authority validation, lifecycle history, and principal confirmation, re-evaluates the exact stored action, then conditionally transitions the permit from ISSUED to CLAIMED and records append-only evidence in a D1 batch. A unique index prevents more than one claim event per permit. Revocation or failed revalidation changes an unclaimed permit to REVOKED; expiry changes it to EXPIRED.
 
-A timeout after provider submission is OUTCOME_UNKNOWN until reconciled. The D1 triggers are defense-in-depth and do not replace transactional application logic or prove external-provider control.
+This is a pre-provider authorization claim, not provider mediation. The service does not submit an external action, prove that the caller used the exact claimed action, verify provider receipt, or reconcile provider outcomes. A timeout after provider submission must be OUTCOME_UNKNOWN until independently reconciled. The D1 batch and triggers are defense-in-depth; concurrency behavior still requires dedicated concurrent-request tests against the D1 runtime.
 
 ## 4. Required release gates
 
@@ -76,16 +76,17 @@ A timeout after provider submission is OUTCOME_UNKNOWN until reconciled. The D1 
 - Append-only lifecycle-event ingestion and transition checks exist.
 - The evaluator loads DPR ancestry, authority attestations, and lifecycle events from D1.
 - Decisions are persisted immutably with provenance.
-- Opaque permit issuance and atomic one-use claim exist.
-- Pre-provider revalidation is mandatory.
-- Provider outcome and reconciliation are implemented.
+- Opaque permit issuance and atomic one-use claim exist in the candidate Worker.
+- Pre-claim revalidation reloads current DPR ancestry, authority, lifecycle, confirmation, and action digest.
+- Provider adapter, provider outcome evidence, and reconciliation remain outstanding.
 - Organization isolation, idempotency, rate limits, and audit logging are tested.
 
 ### Gate C — Adversarial and concurrency verification
 
 - Execute every scenario in fixtures/trajectory-governance-cases.v0.1.json.
 - Change NOT_EXECUTED only when an automated test actually runs and asserts the expected result.
-- Add concurrent-claim, revocation-versus-claim race, duplicate/conflicting event, parent revocation, expiry, stale confirmation, digest mismatch, and provider-timeout tests.
+- Execute dedicated concurrent-claim tests against D1; current route tests cover replay rejection and revocation-before-claim but do not prove simultaneous request serialization.
+- Add duplicate/conflicting event, parent revocation, expiry, stale confirmation, digest mismatch, and provider-timeout/reconciliation tests.
 - Test data isolation between organizations and scope separation among submitter, validator, administrator, and service identities.
 
 ### Gate D — Deployment and operational readiness
@@ -192,4 +193,26 @@ The Worker now dispatches the Trajectory Governance routes documented in the Ope
 - `POST /v1/trajectory/delegations/{record_id}/lifecycle-events` — append administrator-authenticated lifecycle event.
 - `POST /v1/trajectory/authorize` — load persisted evidence, evaluate, and persist an immutable decision.
 
-The authorization endpoint deliberately returns `execution_authority: NOT_ISSUED`. This is an important safety boundary: an ALLOW result is a decision snapshot, not an execution credential. The extension is not yet an end-to-end action execution control.
+The authorization endpoint issues a short-lived opaque permit only for ALLOW. The separate claim endpoint revalidates current state and consumes the permit once. A successful claim is a pre-provider control only: this service does not invoke the external provider or record provider outcome.
+
+
+## 9. Principal confirmation and one-use permit workflow
+
+The runtime now supports the following authenticated sequence:
+
+1. Submit a DPR with authority status `pending`.
+2. A distinct scoped validator records one append-only authority attestation.
+3. An explicitly scoped administrator activates the DPR through a lifecycle event.
+4. A delegate-bound API credential requests authorization. If the DPR requires human confirmation, the first decision is `REQUIRE_CONFIRMATION`.
+5. A principal-bound credential (subject type and subject ID must match the DPR principal) confirms that exact decision. The server generates the confirmation timestamp; the client cannot submit a trusted confirmation object.
+6. The delegate submits the same action and references the confirmation decision. The action digest includes delegate identity, action, target, recipient, purpose, consequence, and parameters.
+7. An `ALLOW` decision persists with a short-lived opaque permit. Only its hash is stored. A single-use confirmation consumption record is committed with issuance.
+8. The delegate-bound claim endpoint revalidates current persisted state and atomically consumes the permit. Replay, digest mismatch, expired permits, and revoked authority are rejected.
+
+**No provider call is performed.** The API's claim response reports `provider_execution: NOT_PERFORMED`. An integration must bind the claimed digest to the exact provider request and record provider submission and outcome in a separately verified execution adapter before this can be considered end-to-end execution governance.
+
+### Latest branch-head CI evidence
+
+Operational-service workflow run [47428725758](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47428725758) is running on commit `9b7fde08709995d5b7a793a669767f5aabba2719`. At the latest check, configuration validation, OpenAPI validation, all service tests, clean-local application of all D1 migrations, the synthetic sales demonstration, and Worker dry-run bundling had succeeded; GitHub Actions had not yet reported the job's final completed state.
+
+This verifies the candidate code and local D1 migration only. It does not mean the production database was migrated or the Worker was deployed. Production deployment remains gated on Cloudflare credentials, actual D1 database resolution, runtime issuer secrets, deployment variables, and a successful public smoke test.
