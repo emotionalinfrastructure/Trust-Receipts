@@ -164,7 +164,7 @@ Leaving the root directory at `/` causes Cloudflare to treat the repository as a
 - `ISSUER_PRIVATE_KEY_PKCS8_BASE64` — generated Ed25519 PKCS#8 private key, base64 encoded.
 - `ISSUER_PUBLIC_KEY_SPKI_BASE64` — matching Ed25519 SPKI public key, base64 encoded.
 
-**Initial provisioning only:** `BOOTSTRAP_ADMIN_TOKEN` — high-entropy one-time bootstrap credential. This is optional for routine deployments. Set the GitHub secret and dispatch the workflow with `configure_bootstrap_secret=true` only when the Worker needs its initial bootstrap credential. After creating the first scoped API key, delete the Worker secret with `wrangler secret delete BOOTSTRAP_ADMIN_TOKEN` and remove the GitHub Actions secret. Routine deployments use the default `configure_bootstrap_secret=false` and do not recreate the bootstrap credential.
+**Initial provisioning only:** `BOOTSTRAP_ADMIN_TOKEN` — high-entropy one-time bootstrap credential. This is optional for routine deployments. Set the GitHub secret and dispatch the workflow with `configure_bootstrap_secret=true` only when the Worker needs its initial bootstrap credential. The bootstrap endpoint is database-enforced single-use; a repeated or concurrent call returns `409 BOOTSTRAP_ALREADY_USED`. After creating the first scoped API key, delete the Worker secret with `wrangler secret delete BOOTSTRAP_ADMIN_TOKEN` and remove the GitHub Actions secret. Routine deployments use the default `configure_bootstrap_secret=false` and do not recreate the bootstrap credential.
 
 The deploy job uploads the two issuer key values to the Worker on each deployment. Secret values are never committed to the repository.
 
