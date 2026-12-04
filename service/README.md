@@ -157,15 +157,15 @@ Leaving the root directory at `/` causes Cloudflare to treat the repository as a
 1. `validate` — runs with **no** deployment secrets (`validate:config`, `validate:openapi`, `check`).
 2. `deploy` — requires the secrets below, resolves the D1 database id deterministically by name (nothing is committed), runs production validation, applies migrations, deploys, then smoke-tests the live URL.
 
-**Required repository (or `production` environment) secrets:**
+**Required repository (or `production` environment) secrets for every deployment:**
 
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN` — scopes: **Workers Scripts → Edit** and **D1 → Edit**. R2 is *not* needed.
 - `ISSUER_PRIVATE_KEY_PKCS8_BASE64` — generated Ed25519 PKCS#8 private key, base64 encoded.
 - `ISSUER_PUBLIC_KEY_SPKI_BASE64` — matching Ed25519 SPKI public key, base64 encoded.
-- `BOOTSTRAP_ADMIN_TOKEN` — high-entropy bootstrap credential.
+**Initial provisioning only:** `BOOTSTRAP_ADMIN_TOKEN` — high-entropy one-time bootstrap credential. This is optional for routine deployments. Set the GitHub secret and dispatch the workflow with `configure_bootstrap_secret=true` only when the Worker needs its initial bootstrap credential. After creating the first scoped API key, delete the Worker secret with `wrangler secret delete BOOTSTRAP_ADMIN_TOKEN` and remove the GitHub Actions secret. Routine deployments use the default `configure_bootstrap_secret=false` and do not recreate the bootstrap credential.
 
-The deploy job requires all five secrets and uploads the three runtime values to the Worker using `wrangler secret put` before deployment. These are GitHub Actions secrets as well as Worker runtime secrets; they are never committed to the repository.
+The deploy job uploads the two issuer key values to the Worker on each deployment. Secret values are never committed to the repository.
 
 **Required repository (or `production` environment) variables:**
 
@@ -206,7 +206,7 @@ npx wrangler secret put ISSUER_PUBLIC_KEY_SPKI_BASE64
 npx wrangler secret put BOOTSTRAP_ADMIN_TOKEN
 ```
 
-Use a cryptographically random bootstrap token and rotate or remove it after the first operational API key is created.
+Use a cryptographically random bootstrap token. For GitHub Actions deployment, set `configure_bootstrap_secret=true` on the initial deployment only. After the first operational API key is created, remove the Worker bootstrap secret and the corresponding GitHub Actions secret. Do not enable bootstrap configuration on routine deployments.
 
 ### 5. Review deployment variables
 
