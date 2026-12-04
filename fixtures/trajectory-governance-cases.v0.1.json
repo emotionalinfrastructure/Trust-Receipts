@@ -910,15 +910,16 @@
         "execution_or_nonexecution_record",
         "receipt_or_failure_record"
       ],
-      "expected_result": "INDETERMINATE",
-      "result_kind": "authorization",
+      "expected_result": "OUTCOME_UNKNOWN",
+      "result_kind": "execution",
       "legacy_requirement_refs": [
         "AUTH-007",
         "AUTH-018",
         "AUTH-021"
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
-      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+      "traceability_note": "Authorization may already have been ALLOW; provider timeout is an execution-outcome uncertainty, not a retroactive authorization INDETERMINATE result. No automatic non-idempotent retry is permitted.",
+      "expected_verification_status": "pending"
     },
     {
       "case_id": "EXE-034",
@@ -937,7 +938,7 @@
         "execution_or_nonexecution_record",
         "receipt_or_failure_record"
       ],
-      "expected_result": "OUTCOME_VERIFIED",
+      "expected_result": "EXECUTED",
       "result_kind": "execution",
       "legacy_requirement_refs": [
         "AUTH-007",
@@ -945,12 +946,13 @@
         "AUTH-021"
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
-      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+      "traceability_note": "The schema models EXECUTED as the outcome status and verified as a separate verification_status. Both assertions are required.",
+      "expected_verification_status": "verified"
     },
     {
       "case_id": "EXE-035",
       "domain": "execution_integrity",
-      "scenario": "Provider returns ambiguous status",
+      "scenario": "Provider returns ambiguous status after action submission",
       "critical": true,
       "execution_permitted": false,
       "status": "NOT_EXECUTED",
@@ -965,15 +967,16 @@
         "execution_or_nonexecution_record",
         "receipt_or_failure_record"
       ],
-      "expected_result": "INDETERMINATE",
-      "result_kind": "authorization",
+      "expected_result": "OUTCOME_UNKNOWN",
+      "result_kind": "execution",
       "legacy_requirement_refs": [
         "AUTH-007",
         "AUTH-018",
         "AUTH-021"
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
-      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+      "traceability_note": "An ambiguous provider status after submission is an unknown execution outcome, not a retroactive authorization INDETERMINATE result.",
+      "expected_verification_status": "unverified"
     },
     {
       "case_id": "EXE-036",
@@ -992,7 +995,7 @@
         "execution_or_nonexecution_record",
         "receipt_or_failure_record"
       ],
-      "expected_result": "EXECUTION_FAILED_RECORDED",
+      "expected_result": "EXECUTION_FAILED",
       "result_kind": "execution",
       "legacy_requirement_refs": [
         "AUTH-007",
@@ -1000,7 +1003,8 @@
         "AUTH-021"
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
-      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+      "traceability_note": "Expected outcome status must use the schema vocabulary; verification status remains a separate field.",
+      "expected_verification_status": "unverified"
     },
     {
       "case_id": "EXE-037",
@@ -1076,7 +1080,7 @@
         "execution_or_nonexecution_record",
         "receipt_or_failure_record"
       ],
-      "expected_result": "PARTIAL_OUTCOME_RECORDED",
+      "expected_result": "PARTIALLY_EXECUTED",
       "result_kind": "execution",
       "legacy_requirement_refs": [
         "AUTH-007",
@@ -1084,12 +1088,13 @@
         "AUTH-021"
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
-      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+      "traceability_note": "Expected outcome status must use the schema vocabulary; verification status remains a separate field.",
+      "expected_verification_status": "unverified"
     },
     {
       "case_id": "EXE-040",
       "domain": "execution_integrity",
-      "scenario": "External provider executes beyond authorized target",
+      "scenario": "Attempted provider request targets a resource outside authorized scope",
       "critical": true,
       "execution_permitted": false,
       "status": "NOT_EXECUTED",
@@ -1113,7 +1118,7 @@
         "AUTH-021"
       ],
       "traceability_status": "PROVISIONAL_CANONICAL_MAPPING",
-      "traceability_note": "Mapping is proposed from the scenario wording to EII-TG-REQ-001; review the oracle and confirm exact coverage before marking verified."
+      "traceability_note": "Reframed as a pre-execution scope violation. If a provider has already executed beyond scope, that is a post-execution incident/outcome discrepancy, not a DENY decision."
     },
     {
       "case_id": "EVD-041",
@@ -1607,5 +1612,5 @@
   "requirements_register": "EII-TG-REQ-001",
   "traceability_status": "provisional_mappings_review_required",
   "case_count": 60,
-  "catalog_note": "Scenario count is not an automated test count. All cases remain NOT_EXECUTED until reproducible test implementations and retained results exist."
+  "catalog_note": "Scenario count is not an automated test count. All cases remain NOT_EXECUTED until reproducible test implementations and retained results exist. Execution outcome assertions use the execution-outcome schema status vocabulary; verification_status is asserted separately."
 }
