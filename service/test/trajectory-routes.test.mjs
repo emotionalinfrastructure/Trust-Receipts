@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDelegation, validateDelegationAuthority, appendDelegationLifecycleEvent, authorizeTrajectoryAction } from "../src/trajectory-routes.mjs";
+import worker from "../src/index.mjs";
 import { sha256Text } from "../src/crypto.mjs";
 import { digestCanonicalValue } from "../src/canonical.mjs";
 import { readFile } from "node:fs/promises";
@@ -172,4 +173,21 @@ test("authorization is indeterminate until independent authority attestation exi
   const body = await readJson(result);
   assert.equal(body.decision.decision,"INDETERMINATE");
   assert.equal(db.decisions.length,1);
+});
+
+test("Worker dispatch exposes the authenticated DPR create and read routes with CORS", async () => {
+  const {env,tokens,req,record} = await setup();
+  const createRequest = new Request("https://api.example/v1/trajectory/delegations", {
+    method:"POST", headers:{authorization:"Bearer "+tokens.submitter,"content-type":"application/json",origin:"https://demo.example"},
+    body:JSON.stringify({record})
+  });
+  const created = await worker.fetch(createRequest,env);
+  assert.equal(created.status,201);
+  assert.equal(created.headers.get("access-control-allow-origin"),"https://demo.example");
+  const readRequest = new Request("https://api.example/v1/trajectory/delegations/"+record.record_id, {
+    method:"GET", headers:{authorization:"Bearer "+tokens.submitter,origin:"https://demo.example"}
+  });
+  const read = await worker.fetch(readRequest,env);
+  assert.equal(read.status,200);
+  assert.equal((await read.json()).record.record_id,record.record_id);
 });
