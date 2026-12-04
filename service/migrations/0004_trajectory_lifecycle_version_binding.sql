@@ -17,12 +17,68 @@ CREATE TABLE IF NOT EXISTS trajectory_lifecycle_heads (
 INSERT INTO trajectory_lifecycle_heads (
   organization_id, delegation_record_id, version, state, last_effective_at, last_event_id, updated_at
 )
-SELECT organization_id, record_id, 0, 'pending', issued_at, NULL, created_at
-FROM trajectory_dprs
+SELECT
+  d.organization_id,
+  d.record_id,
+  (SELECT COUNT(*) FROM trajectory_lifecycle_events e
+   WHERE e.organization_id = d.organization_id
+     AND e.delegation_record_id = d.record_id
+     AND julianday(e.effective_at) <= julianday('now')),
+  CASE
+    WHEN EXISTS (
+      SELECT 1 FROM trajectory_lifecycle_events e
+      WHERE e.organization_id = d.organization_id
+        AND e.delegation_record_id = d.record_id
+        AND e.event_type = 'REVOKED'
+        AND julianday(e.effective_at) <= julianday('now')
+    ) THEN 'revoked'
+    WHEN EXISTS (
+      SELECT 1 FROM trajectory_lifecycle_events e
+      WHERE e.organization_id = d.organization_id
+        AND e.delegation_record_id = d.record_id
+        AND e.event_type = 'EXPIRY_OBSERVED'
+        AND julianday(e.effective_at) <= julianday('now')
+    ) THEN 'expired'
+    ELSE COALESCE((
+      SELECT CASE e.event_type
+        WHEN 'ACTIVATED' THEN 'active'
+        WHEN 'SUSPENDED' THEN 'suspended'
+        WHEN 'SUSPENSION_LIFTED' THEN 'active'
+        ELSE 'pending'
+      END
+      FROM trajectory_lifecycle_events e
+      WHERE e.organization_id = d.organization_id
+        AND e.delegation_record_id = d.record_id
+        AND e.event_type <> 'CORRECTION_RECORDED'
+        AND julianday(e.effective_at) <= julianday('now')
+      ORDER BY julianday(e.effective_at) DESC, julianday(e.occurred_at) DESC, e.event_id DESC
+      LIMIT 1
+    ), 'pending')
+  END,
+  COALESCE((
+    SELECT e.effective_at
+    FROM trajectory_lifecycle_events e
+    WHERE e.organization_id = d.organization_id
+      AND e.delegation_record_id = d.record_id
+      AND julianday(e.effective_at) <= julianday('now')
+    ORDER BY julianday(e.effective_at) DESC, julianday(e.occurred_at) DESC, e.event_id DESC
+    LIMIT 1
+  ), d.issued_at),
+  (
+    SELECT e.event_id
+    FROM trajectory_lifecycle_events e
+    WHERE e.organization_id = d.organization_id
+      AND e.delegation_record_id = d.record_id
+      AND julianday(e.effective_at) <= julianday('now')
+    ORDER BY julianday(e.effective_at) DESC, julianday(e.occurred_at) DESC, e.event_id DESC
+    LIMIT 1
+  ),
+  d.created_at
+FROM trajectory_dprs d
 WHERE NOT EXISTS (
   SELECT 1 FROM trajectory_lifecycle_heads h
-  WHERE h.organization_id = trajectory_dprs.organization_id
-    AND h.delegation_record_id = trajectory_dprs.record_id
+  WHERE h.organization_id = d.organization_id
+    AND h.delegation_record_id = d.record_id
 );
 
 CREATE INDEX IF NOT EXISTS idx_trajectory_lifecycle_heads_state
