@@ -29,6 +29,7 @@ const expected = new Map([
   ["/v1/trajectory/delegations/{record_id}/authority-validation", ["post"]],
   ["/v1/trajectory/delegations/{record_id}/lifecycle-events", ["post"]],
   ["/v1/trajectory/authorize", ["post"]],
+  ["/v1/trajectory/decisions/{decision_id}/confirm", ["post"]],
 ]);
 
 for (const [route, methods] of expected) {
