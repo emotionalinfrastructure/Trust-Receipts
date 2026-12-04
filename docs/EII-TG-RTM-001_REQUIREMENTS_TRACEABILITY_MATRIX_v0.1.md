@@ -290,7 +290,7 @@ The evaluator's `permit_issuance_eligible` output alone is not permission to exe
 | Parent/child scope narrowing | Partial semantic implementation; test execution pending |
 | Lifecycle state interpretation | Partial semantic implementation over supplied events |
 | Action-bound confirmation | Candidate implementation; test execution pending |
-| D1 append-only DPR/lifecycle/decision schema | Migrations 0002–0005 applied to clean local D1 in CI; production D1 not migrated |
+| D1 append-only DPR/lifecycle/decision schema | Migrations 0002–0006 applied to clean local D1 in CI; production D1 not migrated |
 | DPR/event authenticity and trust profile | Not implemented |
 | Decision persistence | Not integrated |
 | Opaque permit issuance and token-hash persistence | ALLOW route issues a random opaque token once; D1 stores token hash bound to organization, decision, action digest, and expiry |
