@@ -8,7 +8,7 @@
 
 ## 1. Release statement
 
-This branch contains a candidate specification, JSON Schema contracts, requirements traceability, a semantic authorization evaluator, a candidate D1 migration, evaluator tests, and a synthetic sales demonstration. It is not yet an integrated, deployable Trajectory Governance runtime.
+This branch contains the specification and JSON Schema contracts, requirements traceability, semantic authorization evaluator, authenticated Worker routes, D1 persistence, principal confirmation, one-use permit claim, lifecycle version binding, route tests, and synthetic sales demonstration. It is an integrated deployable candidate, but it has not been deployed to production and is not yet a provider-execution control.
 
 The evaluator is connected to authenticated Worker routes for DPR submission/retrieval, separate authority attestation, administrator-only lifecycle-event ingestion, principal-bound confirmation, authorization decisions, opaque permit issuance, and one-use permit claim. Authorization credentials are bound to the delegate identity; confirmation credentials are bound to the DPR principal identity. The claim route reloads current DPR ancestry, authority attestations, lifecycle events, confirmation evidence, and action digest before a conditional one-use claim. The service still does not call, mediate, or verify an external provider. All committed D1 migrations have passed clean-local CI application; production D1 has not been migrated.
 
@@ -24,7 +24,7 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Requirements traceability | RTM maps requirements, schemas, tests, and gaps | Incomplete; 62 adversarial scenarios remain NOT_EXECUTED |
 | Semantic evaluator | Evaluator called by authenticated authorization route; D1-backed DPR, ancestry, authority status, and lifecycle history loaded before evaluation | Integrated candidate; permit claim is pre-provider only |
 | Authority validation | Separate scoped API route, distinct submitter/validator key check, append-only D1 event, unique one-attestation-per-DPR index | Implemented as organizational attestation; evidence truth is not independently proven |
-| Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, transition checks, future/backdated/correction rejection | Partial; principal identity binding and atomic concurrent-transition control remain incomplete |
+| Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, versioned lifecycle-head compare-and-swap, transition checks, future/backdated/correction rejection; permits bind every DPR in the chain to a lifecycle version | Implemented in candidate Worker; principal lifecycle-event identity and governed correction workflow remain incomplete; clean-local D1 concurrency test is pending CI |
 | D1 schema | DPR, authority-validation, lifecycle, decision, and permit tables; unique authority attestation index | Clean-local migration passed CI; production migration not applied |
 | Opaque permits | ALLOW decisions issue a cryptographically random short-lived token; only token hash is stored; claim route revalidates and conditionally transitions ISSUED to CLAIMED | Implemented in candidate Worker; Node route tests and clean-local D1 migration passed CI; not deployed to production |
 | Provider boundary | Claim route is pre-provider only; no provider adapter, execution submission, outcome evidence, or reconciliation | Not implemented; production NO-GO |
@@ -54,7 +54,7 @@ Invalid or unverifiable lifecycle history must fail closed as DENY or INDETERMIN
 
 The Worker now issues a short-lived opaque token only when the persisted evaluator decision is ALLOW. The plaintext token is returned once; D1 stores its SHA-256 hash with organization, decision, action digest, and expiry. The claim route requires a delegate-bound API credential, reloads the current delegation chain, independent authority validation, lifecycle history, and principal confirmation, re-evaluates the stored action, then conditionally transitions the permit from ISSUED to CLAIMED and records append-only evidence in a D1 batch. A unique index prevents more than one claim event per permit. Revocation or failed revalidation changes an unclaimed permit to REVOKED; expiry changes it to EXPIRED. Clean-local migration application and Worker test coverage have passed in CI.
 
-This is a pre-provider authorization claim, not provider mediation. The service does not submit an external action, prove that the caller used the exact claimed action, verify provider receipt, or reconcile provider outcomes. A timeout after provider submission must be OUTCOME_UNKNOWN until independently reconciled. The D1 batch and triggers are defense-in-depth; concurrency behavior still requires dedicated concurrent-request tests against the D1 runtime.
+This is a pre-provider authorization claim, not provider mediation. The service does not submit an external action, prove that the caller used the exact claimed action, verify provider receipt, or reconcile provider outcomes. A timeout after provider submission must be OUTCOME_UNKNOWN until independently reconciled. The D1 conditional state transition, immutable lifecycle-version bindings, lifecycle-head compare-and-swap, and unique claim-event index provide the intended database concurrency control. The local-D1 integration test is the verification gate; a successful test run is required before asserting runtime race behavior.
 
 ## 4. Required release gates
 
@@ -131,7 +131,7 @@ A D1 placeholder UUID may remain in source control only because the production w
 
 **Current decision: NO-GO for Trajectory Governance production release.**
 
-The branch is suitable for continued engineering and controlled technical review. The evaluator and synthetic demonstration are development assets, but authenticated persistence, integrated authorization, one-use permit enforcement, provider mediation, complete adversarial execution, and production deployment evidence remain outstanding.
+The branch is suitable for controlled technical review and a synthetic technical sales walkthrough after current CI completes. Authenticated persistence, integrated authorization, principal confirmation, and one-use pre-provider permit enforcement are implemented in the candidate. Provider mediation, complete adversarial execution, independent evaluation, and production deployment evidence remain outstanding.
 
 The release decision must change only when test and deployment evidence is completed and retained against an immutable commit.
 
@@ -172,7 +172,7 @@ No production D1 migration, Worker deployment, runtime issuer-secret verificatio
 
 ## 8. Remaining release blockers
 
-1. **Lifecycle concurrency:** transition validation reads event history and then appends an event. It is not protected by a transaction-safe lifecycle-head/CAS mechanism. A concurrent revocation can race with claim revalidation; implement a lifecycle version/head and test concurrent transitions and claim races against D1.
+1. **Lifecycle concurrency verification:** lifecycle-head compare-and-swap and immutable permit version bindings are implemented. Complete the real local-D1 concurrent claim test and retain its CI evidence; test concurrent lifecycle updates and claims against the actual Cloudflare D1 runtime before production consequential use.
 2. **Provider mediation:** implement an adapter that accepts only the exact action digest claimed by the permit, records provider request/acknowledgement evidence, handles timeout as OUTCOME_UNKNOWN, and reconciles outcomes. The current service does none of these.
 3. **Policy governance:** policy ID/version are caller-declared. A centrally administered, immutable, versioned policy registry and policy evaluation provenance are not implemented.
 4. **Context constraints:** any DPR with context constraints is rejected because no trusted context-evidence registry exists.
@@ -182,8 +182,8 @@ No production D1 migration, Worker deployment, runtime issuer-secret verificatio
 
 ## 9. Release decision
 
-**Current decision: NO-GO for consequential production use and customer launch claims of provider-enforced governance.**
+**Current decision: NO-GO for consequential production use and customer launch claims of provider-enforced governance.** A limited technical sales walkthrough may describe the authenticated candidate API and pre-provider permit workflow only after CI passes, with synthetic data clearly identified.
 
-The branch is an integrated engineering candidate with passing operational-service CI on commit `0cca0e202d7d8a7d83c520bc9944507b8ed0f8d7`, but that evidence is not a live production launch. A technical sales walkthrough may accurately demonstrate the synthetic evaluator scenarios and describe the authenticated candidate API workflow, provided it clearly states that all demo data are synthetic, the production service is not deployed, and the claim endpoint does not execute or verify a provider action.
+The branch is an integrated engineering candidate. The latest CI run must be checked for final completion before publishing a pass claim; earlier runs verified the service test suite and clean-local D1 migration, while the first end-to-end local-D1 attempt exposed a fixture SQL-NULL defect that has been corrected. CI is not a live production launch. A technical sales walkthrough may demonstrate synthetic evaluator scenarios and the authenticated candidate API workflow, provided it states that all demo data are synthetic, production is not deployed, and permit claim does not execute or verify a provider action.
 
 The release decision changes only when each gate is supported by retained evidence against an immutable commit and the actual production environment.
