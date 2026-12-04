@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { evaluateTrajectoryAuthorization } from "../src/trajectory-authorization.mjs";
 
-const fixtureUrl = new URL("./trajectory-sales-demo.json", import.meta.url);
+const fixtureUrl = new URL("../examples/trajectory-sales-demo.json", import.meta.url);
 const fixture = JSON.parse(await readFile(fixtureUrl, "utf8"));
 const now = fixture.evaluated_at;
 
