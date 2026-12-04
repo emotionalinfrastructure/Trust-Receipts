@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDelegation, validateDelegationAuthority, appendDelegationLifecycleEvent, authorizeTrajectoryAction } from "../src/trajectory-routes.mjs";
+import { createDelegation, validateDelegationAuthority, appendDelegationLifecycleEvent, authorizeTrajectoryAction, confirmTrajectoryDecision } from "../src/trajectory-routes.mjs";
 import worker from "../src/index.mjs";
 import { sha256Text } from "../src/crypto.mjs";
 import { digestCanonicalValue } from "../src/canonical.mjs";
@@ -15,6 +15,7 @@ class MemoryD1 {
     this.authority = [];
     this.lifecycle = [];
     this.decisions = [];
+    this.confirmations = [];
     this.apiKeys = new Map();
     this.seed = keys;
   }
@@ -28,6 +29,12 @@ class MemoryD1 {
         if (sql.includes("FROM trajectory_dprs")) {
           const row = db.dprs.get(values[1]);
           return row && row.organization_id === values[0] ? row : null;
+        }
+        if (sql.includes("FROM trajectory_authorization_decisions")) {
+          return db.decisions.find(x => x.organization_id === values[0] && x.decision_id === values[1]) ?? null;
+        }
+        if (sql.includes("FROM trajectory_human_confirmation_events")) {
+          return db.confirmations.find(x => x.organization_id === values[0] && x.delegation_record_id === values[1] && x.action_digest === values[2] && x.recipient === values[3]) ?? null;
         }
         if (sql.includes("FROM trajectory_authority_validation_events") && sql.includes("outcome")) {
           return db.authority.filter(x => x.organization_id === values[0] && x.delegation_record_id === values[1]).sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at))[0] ?? null;
@@ -60,6 +67,9 @@ class MemoryD1 {
         } else if (sql.includes("INSERT INTO trajectory_authorization_decisions")) {
           const [decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at] = values;
           db.decisions.push({decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at});
+        } else if (sql.includes("INSERT INTO trajectory_human_confirmation_events")) {
+          const [event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json] = values;
+          db.confirmations.push({event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json});
         }
         return { meta: { changes: 1 } };
       }
@@ -68,18 +78,19 @@ class MemoryD1 {
   }
 }
 async function setup() {
-  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate", evaluatorUnbound:"key-evaluate-unbound" };
+  const tokens = { submitter:"key-submit", validator:"key-validate", admin:"key-admin", evaluator:"key-evaluate", evaluatorUnbound:"key-evaluate-unbound", principal:"key-principal" };
   const scopes = {
     submitter:["trajectory:dprs:write","trajectory:dprs:read","trajectory:authority:validate"],
     validator:["trajectory:authority:validate"],
     admin:["trajectory:lifecycle:write","trajectory:lifecycle:admin"],
     evaluator:["trajectory:authorize"],
-    evaluatorUnbound:["trajectory:authorize"]
+    evaluatorUnbound:["trajectory:authorize"],
+    principal:["trajectory:confirm"]
   };
   const db = new MemoryD1();
   for (const [name,token] of Object.entries(tokens)) {
     const hash = await sha256Text(token);
-    db.apiKeys.set(hash,{key_hash:hash,key_prefix:"prefix-"+name,organization_id:"org-test",scopes_json:JSON.stringify(scopes[name]),status:"active",subject_id:name==="evaluator"?"agent-demo-policy-assistant":null,subject_type:name==="evaluator"?"delegate":null});
+    db.apiKeys.set(hash,{key_hash:hash,key_prefix:"prefix-"+name,organization_id:"org-test",scopes_json:JSON.stringify(scopes[name]),status:"active",subject_id:name==="evaluator"?"agent-demo-policy-assistant":name==="principal"?"org-demo-policy-team":null,subject_type:name==="evaluator"?"delegate":name==="principal"?"organization":null});
   }
   const env = { DB:db, ALLOWED_ORIGINS:"https://demo.example" };
   const req = (token,body,origin="https://demo.example") => new Request("https://api.example/v1/trajectory", {method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",origin},body:JSON.stringify(body)});
@@ -97,7 +108,7 @@ async function invoke(fn, ...args) {
   }
 }
 
-test("DPR intake, independent authority attestation, lifecycle activation, and authorization persist end-to-end", async () => {
+test("DPR intake, independent authority attestation, lifecycle activation, principal confirmation, and authorization persist end-to-end", async () => {
   const {db,env,tokens,req,record} = await setup();
   const created = await createDelegation(req(tokens.submitter,{record}),env);
   assert.equal(created.status,201);
@@ -120,27 +131,36 @@ test("DPR intake, independent authority attestation, lifecycle activation, and a
   assert.equal(db.lifecycle.length,1);
 
   const action = {
-    delegate_id:record.delegate.delegate_id,action_id:"action-1",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",
+    action_id:"action-1",delegate_id:record.delegate.delegate_id,action_type:"record.prepare",target:"knowledge-base:policy-drafts",
     recipient:"internal:policy-reviewers",purpose_code:"records.prepare",consequence_class:"C1",
     parameters:{format:"draft-summary"}
   };
-  const digest = await digestCanonicalValue({
-    delegation_record_id:record.record_id,delegate_id:action.delegate_id,action_id:action.action_id,action_type:action.action_type,
-    target:action.target,recipient:action.recipient,purpose_code:action.purpose_code,
-    consequence_class:action.consequence_class,parameters:action.parameters
-  });
-  const evaluated = await authorizeTrajectoryAction(req(tokens.evaluator,{
+  const first = await authorizeTrajectoryAction(req(tokens.evaluator,{
     delegation_record_id:record.record_id,action,
-    policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"},
-    confirmation:{status:"confirmed",action_digest:digest,recipient:action.recipient,confirmation_reference:"confirmation:1",confirmed_at:"2020-01-01T00:00:00.000Z"}
+    policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
   }),env);
-  const body = await readJson(evaluated);
-  assert.equal(evaluated.status,201);
+  const firstBody = await readJson(first);
+  assert.equal(firstBody.decision.decision,"REQUIRE_CONFIRMATION");
+  assert.equal(firstBody.confirmation_required,true);
+
+  const confirmed = await confirmTrajectoryDecision(req(tokens.principal,{
+    confirmation_reference:"confirmation:principal-approval"
+  }),env,firstBody.decision.decision_id);
+  assert.equal(confirmed.status,201);
+  assert.equal(db.confirmations.length,1);
+
+  const second = await authorizeTrajectoryAction(req(tokens.evaluator,{
+    delegation_record_id:record.record_id,action,
+    policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
+  }),env);
+  const body = await readJson(second);
+  assert.equal(second.status,201);
   assert.equal(body.decision.decision,"ALLOW");
   assert.equal(body.execution_authority,"NOT_ISSUED");
-  assert.equal(db.decisions.length,1);
-  assert.equal(db.decisions[0].decision,"ALLOW");
+  assert.equal(db.decisions.length,2);
+  assert.equal(db.decisions[1].decision,"ALLOW");
 });
+
 
 test("DPR submitter cannot validate their own authority", async () => {
   const {env,tokens,req,record} = await setup();
