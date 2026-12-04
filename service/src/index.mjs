@@ -41,6 +41,7 @@ const ADDITIONAL_SCOPES = [
   "trajectory:lifecycle:admin",
   "trajectory:authorize",
   "trajectory:permits:claim",
+  "trajectory:confirm",
 ];
 const ALLOWED_SCOPES = [...DEFAULT_SCOPES, ...ADDITIONAL_SCOPES];
 
@@ -261,6 +262,10 @@ async function handleBootstrap(request, env) {
   if ((scopes.includes("trajectory:authorize") || scopes.includes("trajectory:permits:claim")) &&
       (subjectType !== "delegate" || !subjectId)) {
     throw new HttpError(422, "DELEGATE_SUBJECT_REQUIRED", "Authorization and permit-claim keys must be bound to a delegate subject.");
+  }
+  if (scopes.includes("trajectory:confirm") &&
+      (!subjectId || !["human", "organization"].includes(subjectType))) {
+    throw new HttpError(422, "PRINCIPAL_SUBJECT_REQUIRED", "Confirmation keys must be bound to a human or organization principal.");
   }
 
   const apiKey = randomToken("tr_live");
