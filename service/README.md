@@ -145,13 +145,18 @@ Leaving the root directory at `/` causes Cloudflare to treat the repository as a
 
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN` — scopes: **Workers Scripts → Edit** and **D1 → Edit**. R2 is *not* needed.
+- `ISSUER_PRIVATE_KEY_PKCS8_BASE64` — generated Ed25519 PKCS#8 private key, base64 encoded.
+- `ISSUER_PUBLIC_KEY_SPKI_BASE64` — matching Ed25519 SPKI public key, base64 encoded.
+- `BOOTSTRAP_ADMIN_TOKEN` — high-entropy bootstrap credential.
+
+The deploy job requires all five secrets and uploads the three runtime values to the Worker using `wrangler secret put` before deployment. These are GitHub Actions secrets as well as Worker runtime secrets; they are never committed to the repository.
 
 **Required repository (or `production` environment) variables:**
 
 - `TRUST_RECEIPT_BASE_URL` — must equal `PUBLIC_BASE_URL` (`https://api.emotionalinfrastructure.org`).
-- `TRUST_RECEIPT_SMOKE_ORIGIN` — an allowed CORS origin for the post-deploy smoke check, e.g. `https://demo.emotionalinfrastructure.org`.
+- `TRUST_RECEIPT_SMOKE_ORIGIN` — required allowed CORS origin for the post-deploy smoke check, e.g. `https://demo.emotionalinfrastructure.org`.
 
-`BOOTSTRAP_ADMIN_TOKEN` is a **Worker runtime secret** (`wrangler secret put`), not a GitHub Actions secret; it is not consumed by the workflow.
+See `docs/PRODUCTION_DEPLOYMENT_RUNBOOK.md` for the controlled launch sequence and evidence requirements.
 
 ## Provisioning
 
