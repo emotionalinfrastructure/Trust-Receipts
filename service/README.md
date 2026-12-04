@@ -283,6 +283,10 @@ The API contract is in `openapi.json`. Bootstrap scope values are validated agai
 - Lifecycle ingestion currently accepts explicitly scoped administrator events only. Principal-to-API-key identity binding is not implemented, so a client cannot safely assert a principal identity merely by placing it in an event.
 - Backdated, future-effective, duplicate, invalid-transition, and correction events are rejected. A governed correction/supersession workflow is not implemented.
 - Policy ID/version in an authorization request are caller-declared identifiers. A centrally administered policy registry and signed policy versioning are not yet implemented.
+
+- Principal confirmation is separately authenticated and bound to the pending decision, exact action digest, recipient, and principal identity. A confirmation event can be consumed only once for permit issuance.
+- The permit-claim route revalidates the stored action and current DPR ancestry, authority, lifecycle, and confirmation before atomically claiming the token. The service does not execute the provider action; the claim is a pre-provider control.
+- Lifecycle transition validation is not yet protected by a transaction-safe lifecycle version/head mechanism. Concurrent lifecycle mutation versus permit claim remains a release blocker.
 - Authorization decisions are persisted per organization. `ALLOW` issues a short-lived opaque permit that is returned once. The permit must be claimed using a separate delegate-bound key; claim revalidates the current delegation chain, authority, lifecycle, confirmation, and action digest before atomically transitioning the permit to CLAIMED. The action descriptor must include `delegate_id`, which must match the persisted DPR delegate and is included in the canonical request digest to prevent actor substitution.
 - No external provider is called or verified. A successful claim is a pre-provider control only; the integrating system must submit only the exact action bound to the claimed digest and separately record the provider outcome. This service does not yet mediate or verify provider execution.
 
