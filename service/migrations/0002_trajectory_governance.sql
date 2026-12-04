@@ -52,6 +52,11 @@ CREATE TABLE IF NOT EXISTS trajectory_authority_validation_events (
 CREATE INDEX IF NOT EXISTS idx_trajectory_authority_validation_latest
   ON trajectory_authority_validation_events (organization_id, delegation_record_id, occurred_at DESC);
 
+-- This profile permits one initial authority attestation per DPR. A correction
+-- or re-attestation requires a separately specified supersession workflow.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_trajectory_authority_one_attestation_per_dpr
+  ON trajectory_authority_validation_events (organization_id, delegation_record_id);
+
 CREATE TRIGGER IF NOT EXISTS trg_trajectory_authority_validation_no_update
 BEFORE UPDATE ON trajectory_authority_validation_events
 BEGIN
