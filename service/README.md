@@ -97,9 +97,11 @@ npm run check
 
 `npm run check` runs the Node test suite and a Wrangler dry-run bundle.
 
-## Trajectory Governance evaluator demonstration
+## Trajectory Governance sales demonstration
 
-The extension sales demonstration is separate from the operational receipt API. It executes the semantic evaluator against a committed, explicitly synthetic dataset; it does not call the Worker, write D1, issue a persisted permit, or invoke an external provider. Authenticated Worker route behavior is covered separately by the Node integration tests, including persisted permit issuance, current-state claim revalidation, replay rejection, delegate-identity binding, and revocation-before-claim.
+The repository provides two complementary demonstrations using explicitly synthetic data.
+
+### Semantic evaluator demonstration
 
 Run from a clean checkout:
 
@@ -109,9 +111,23 @@ npm ci
 npm run demo:trajectory
 ```
 
-The dataset is `service/examples/trajectory-sales-demo.json`. It includes an in-scope internal draft action requiring action-bound human confirmation, an external-recipient attempt that must be denied, and an action after delegation revocation that must be denied. The runner prints the expected and observed decision, reason codes, action digest, and an explicit claim boundary. All identities, policy records, authority evidence, and action data in this runner are synthetic; they are not customer data or proof of an actual customer deployment.
+This runs the deterministic semantic evaluator against `service/examples/trajectory-sales-demo.json`. It covers an in-scope internal draft action, an external-recipient denial, and a revoked-delegation denial.
 
-This is appropriate for a technical walkthrough of the candidate evaluator only. Do not present it as a live customer workflow, production authorization service, persisted audit record, provider enforcement, or evidence of regulatory compliance. The synthetic organization and identities are not customer data.
+### Authenticated Worker and local D1 demonstration
+
+After installing dependencies, run:
+
+```bash
+cd service
+npm run db:migrate:local
+npm run demo:trajectory:api
+```
+
+This starts the Worker locally against D1, seeds ephemeral CI-style API credentials, and exercises authenticated DPR intake, independent authority validation, administrator lifecycle activation, principal confirmation, delegate-bound authorization, opaque permit issuance, and concurrent one-use permit claim. The integration asserts exactly one successful claim and one conflict, then reads the persisted DPR back through the API.
+
+Both demonstrations use synthetic organizations, identities, authority references, and action data. The local D1 demonstration does not deploy the Worker or call an external provider. The permit claim is a pre-provider control; provider submission and outcome verification remain outside this service. Neither demonstration is customer data, production deployment, regulatory compliance evidence, or independent conformance.
+
+For the full walkthrough, see `docs/TRAJECTORY_GOVERNANCE_SALES_DEMO_RUNBOOK_v0.1.md`.
 
 ## Deployment
 
