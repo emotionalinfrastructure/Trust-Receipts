@@ -391,6 +391,6 @@ The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not be
 
 ## 2026-12-04 — verified local-D1 integration and concurrent claim
 
-GitHub Actions workflow [47430457268](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430457268) passed on commit `754947f530d3fba8817d8a43d70816be2338f8d0`. It passed the Node service suite, clean local application of all D1 migrations, authenticated Worker integration against D1, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409.
+GitHub Actions workflow [47431454383](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47431454383) passed 58 Node tests, clean local application of all D1 migrations through 0006, authenticated Worker integration against D1, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409. It also verifies duplicate authorization for the same canonical action digest returns `409 ACTION_PERMIT_ALREADY_ISSUED`.
 
 This evidence applies to the candidate branch and local D1 only. No production database migration, production Worker deployment, provider execution, or provider outcome verification is claimed.
