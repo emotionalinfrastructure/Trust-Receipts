@@ -47,7 +47,7 @@ class BootstrapD1 {
         return null;
       },
       async all() {
-        if (sql.includes("FROM api_keys WHERE organization_id")) return {results:db.apiKeys.filter(row=>row.organization_id===values[0]).map(row=>({...row}))};
+        if (sql.includes("FROM api_keys WHERE organization_id")) return {results:db.apiKeys.filter(row=>row.organization_id===values[0] && (!sql.includes("status = 'active'") || row.status==="active")).map(row=>({...row}))};
         return {results:[]};
       },
       async run() {
@@ -183,12 +183,25 @@ test("bootstrap admin key can provision, inventory, and revoke subject-bound API
   assert.equal(delegateRow.subject_id,"agent:policy-assistant");
   assert.equal(delegateRow.subject_type,"delegate");
 
+  const backupAdmin=await worker.fetch(createRequest({
+    label:"backup key administrator",
+    scopes:["admin:keys:write","admin:keys:read","admin:keys:revoke"]
+  }),env);
+  const backupBody=await readJson(backupAdmin);
+  assert.equal(backupAdmin.status,201);
+  const revoker=await worker.fetch(createRequest({
+    label:"key revocation operator",
+    scopes:["admin:keys:revoke"]
+  }),env);
+  const revokerBody=await readJson(revoker);
+  assert.equal(revoker.status,201);
+
   const list=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys",{
     method:"GET",headers:{authorization:"Bearer "+adminToken,origin:"https://demo.example.test"}
   }),env);
   const listBody=await readJson(list);
   assert.equal(list.status,200);
-  assert.equal(listBody.api_keys.length,2);
+  assert.equal(listBody.api_keys.length,4);
   assert.equal(JSON.stringify(listBody).includes("key_hash"),false);
 
   const selfRevoke=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys/"+db.apiKeys[0].key_prefix+"/revoke",{
@@ -202,6 +215,17 @@ test("bootstrap admin key can provision, inventory, and revoke subject-bound API
   }),env);
   assert.equal(revoked.status,200);
   assert.equal(db.apiKeys.find(row=>row.key_prefix===createdBody.key_prefix).status,"revoked");
+
+  const revokeOriginalAdmin=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys/"+db.apiKeys[0].key_prefix+"/revoke",{
+    method:"POST",headers:{authorization:"Bearer "+revokerBody.api_key,origin:"https://demo.example.test"}
+  }),env);
+  assert.equal(revokeOriginalAdmin.status,200);
+  const revokeFinalAdmin=await worker.fetch(new Request("https://api.example.test/v1/admin/api-keys/"+backupBody.key_prefix+"/revoke",{
+    method:"POST",headers:{authorization:"Bearer "+revokerBody.api_key,origin:"https://demo.example.test"}
+  }),env);
+  assert.equal(revokeFinalAdmin.status,409);
+  assert.equal((await readJson(revokeFinalAdmin)).error.code,"LAST_ADMIN_KEY");
+  assert.equal(db.apiKeys.find(row=>row.key_prefix===backupBody.key_prefix).status,"active");
 });
 
 test("API key creation rejects trajectory credentials without subject binding",async()=>{
