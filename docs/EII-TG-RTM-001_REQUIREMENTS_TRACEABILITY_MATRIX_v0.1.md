@@ -290,11 +290,11 @@ The evaluator's `permit_issuance_eligible` output alone is not permission to exe
 | Parent/child scope narrowing | Partial semantic implementation; test execution pending |
 | Lifecycle state interpretation | Partial semantic implementation over supplied events |
 | Action-bound confirmation | Candidate implementation; test execution pending |
-| D1 append-only DPR/lifecycle/decision schema | Candidate migration committed; not applied or tested against D1 |
+| D1 append-only DPR/lifecycle/decision schema | Migrations 0002–0005 applied to clean local D1 in CI; production D1 not migrated |
 | DPR/event authenticity and trust profile | Not implemented |
 | Decision persistence | Not integrated |
 | Opaque permit issuance and token-hash persistence | ALLOW route issues a random opaque token once; D1 stores token hash bound to organization, decision, action digest, and expiry |
-| Atomic single-use permit reservation | Claim route uses conditional ISSUED-to-CLAIMED D1 batch and unique claim-event index; replay rejection tested; concurrent-request D1 race test still required |
+| Atomic single-use permit reservation | Conditional ISSUED-to-CLAIMED D1 batch, unique claim-event index, replay rejection, and a real local-D1 concurrent-claim test with exactly one winner |
 | Pre-provider execution adapter | Claim route revalidates persisted authority, ancestry, lifecycle, confirmation, and action digest; provider adapter and provider outcome reconciliation not implemented |
 | Provider outcome reconciliation | Not integrated with this extension |
 | 62-scenario execution | Not executed |
@@ -302,9 +302,9 @@ The evaluator's `permit_issuance_eligible` output alone is not permission to exe
 
 ### 16.2 Next implementation gate
 
-The next code increment must add the D1 append-only provenance and lifecycle store, then connect the evaluator to authenticated service routes. Only after that should the implementation create a separate opaque permit capability and an execution adapter that re-reads lifecycle state and atomically claims the permit before a provider call. The existing post-action finalization endpoint must remain a receipt/outcome step, not be represented as the execution authorization boundary.
+The next engineering increment is the provider adapter and provider-outcome evidence contract, preceded by an explicit provider choice and threat model. The existing post-action finalization endpoint remains a receipt/outcome step, not the execution authorization boundary. The current claim route is pre-provider only and does not prove that a provider received or executed the action.
 
-**Updated determination:** A semantic evaluator candidate and 17 authored Node regression tests now exist. They have not yet been confirmed in CI and are not wired into the operational request path. Runtime enforcement remains unimplemented; all 62 adversarial catalog scenarios remain NOT_EXECUTED.
+**Updated determination:** The semantic evaluator is wired into authenticated Worker routes with D1-backed evidence, principal confirmation, opaque permit issuance, lifecycle-version binding, and one-use pre-provider claim. Current CI verifies the local D1 workflow; production deployment and provider mediation remain outstanding. All 62 adversarial catalog scenarios remain NOT_EXECUTED.
 
 
 ## 17. D1 persistence schema checkpoint
@@ -318,20 +318,20 @@ Candidate migration `service/migrations/0002_trajectory_governance.sql` has been
 
 Database triggers reject UPDATE/DELETE against DPRs, lifecycle events, authorization decisions, and permit events. Permit identity/binding fields are immutable, and the operational permit state cannot be reset to ISSUED after claim.
 
-**Status boundary:** This is a migration artifact, not evidence of applied storage. The migration has not been applied to D1, tested against the target SQLite/D1 runtime, or connected to authenticated service routes. No atomic permit claim or provider mediation is implemented. The 13 Node evaluator tests remain authored but not confirmed executed.
+**Status boundary:** The D1 migrations are applied to a clean local D1 database in CI and the Worker routes use the resulting tables. This does not establish production D1 migration or deployment. The local D1 integration workflow verifies permit issuance and concurrent one-use claim. Provider mediation is not implemented.
 
-**Updated determination:** Semantic evaluator code, 17 authored Node tests, and a candidate D1 persistence migration now exist in the extension branch. No confirmed test execution, D1 migration application, authenticated persistence path, runtime execution gate, independent evaluation, or extension conformance has been established.
+**Updated determination:** Authenticated runtime routes, D1 persistence, human confirmation, opaque permits, lifecycle version binding, and a one-use pre-provider claim are implemented and locally verified. Independent evaluation, production deployment, provider mediation, and extension conformance have not been established.
 
 
 ## 2026-12-04 release-engineering update
 
 - Added a separate evaluator input for independently established authority-validation status. Submitted DPR self-assertion is no longer treated as sufficient by the evaluator.
 - Added strict candidate runtime validators for DPR and lifecycle-event intake, plus Node tests for pending intake, self-asserted validation rejection, unsupported fields, lifecycle evidence references, and revocation actor class.
-- Added a populated but explicitly synthetic sales dataset and executable evaluator demonstration. This is not an API, persistence, permit, or provider execution test.
-- Added a clean-local D1 migration step to service CI. Migration status remains unverified until the workflow completes successfully.
+- Added a synthetic evaluator demonstration and a separate end-to-end local D1 API demonstration that exercises persisted DPR, authority validation, lifecycle, principal confirmation, ALLOW, permit issuance, and concurrent claim. It does not call a provider.
+- Added clean-local D1 migration and authenticated Worker integration steps to service CI; the current successful workflow verifies migration application and concurrent permit claim.
 - The service suite has a verified 31/31 pass on commit 7122132. Later commits added authority-attestation and validator tests; the first run exposed two RFC 3339 validator failures, which were corrected in commit 5051ff0. A green run on the corrected code is still required.
 - The 62 adversarial catalog cases remain NOT_EXECUTED. Do not infer execution from the sales demo's three passing scenarios.
-- Provider adapter, provider outcome recording/reconciliation, centrally administered policy registry, cryptographic verification of external authority evidence, principal lifecycle-event identity binding, lifecycle-head compare-and-swap concurrency control, and complete adversarial execution remain NOT_IMPLEMENTED. Authenticated routes, D1-backed evaluation, principal confirmation, opaque permit issuance, and one-use pre-provider claim are implemented in the candidate Worker.
+- Provider adapter and provider outcome recording/reconciliation, centrally administered policy registry, cryptographic verification of external authority evidence, principal lifecycle-event identity binding, correction/supersession workflow, and complete adversarial execution remain NOT_IMPLEMENTED. Authenticated routes, D1-backed evaluation, principal confirmation, opaque permit issuance, lifecycle-head compare-and-swap, and one-use pre-provider claim are implemented in the candidate Worker.
 
 
 ### Verified operational-service CI result — 2026-12-04
@@ -350,11 +350,11 @@ Implemented in the Worker:
 - `POST /v1/trajectory/delegations/{record_id}/lifecycle-events`: separate admin scope, authenticated admin actor binding, transition checks, append-only persistence.
 - `POST /v1/trajectory/authorize`: D1-backed DPR ancestry, authority state and lifecycle loading; delegate identity included in action digest; immutable decision persistence.
 - OpenAPI and route validator updated to include these paths and scope names.
-- Route-level integration tests use a D1-compatible in-memory test double; clean local D1 migration application remains separately checked by CI.
+- Route-level tests use a D1-compatible in-memory test double, and a separate Worker integration script exercises the same core path against real local D1, including two simultaneous permit claims.
 
-**Implemented in the candidate Worker:** authenticated DPR intake/retrieval; distinct authority attestation; administrator-only lifecycle ingestion; principal-bound confirmation; delegate-bound authorization; opaque permit issuance; D1-backed pre-claim revalidation; atomic one-use claim; replay rejection; revocation-before-claim rejection. **Not implemented:** provider adapter and outcome reconciliation, centrally administered policy registry, cryptographic verification of external authority evidence, lifecycle principal identity binding, lifecycle-head compare-and-swap, correction/supersession workflow, and full 62-case adversarial execution.
+**Implemented in the candidate Worker:** authenticated DPR intake/retrieval; distinct authority attestation; administrator-only lifecycle ingestion; principal-bound confirmation; delegate-bound authorization; opaque permit issuance; D1-backed pre-claim revalidation; lifecycle-version CAS; atomic one-use claim; concurrent claim winner/loser behavior against local D1; replay rejection; revocation-before-claim rejection. **Not implemented:** provider adapter and outcome reconciliation, centrally administered policy registry, cryptographic verification of external authority evidence, lifecycle principal identity binding, correction/supersession workflow, and full 62-case adversarial execution.
 
-The 62 adversarial scenario inventory remains NOT_EXECUTED. The route tests cover a bounded set of integration paths and do not change the status of the full catalog.
+The 62 adversarial scenario inventory remains NOT_EXECUTED. The route tests and local D1 integration cover a bounded set of implementation paths and do not change the status of the full catalog.
 
 
 ## 2026-12-04 — confirmation, opaque permit, and claim integration
@@ -385,4 +385,11 @@ Latest verified CI on commit `9b7fde08709995d5b7a793a669767f5aabba2719`:
 - 51/51 Node tests passed.
 - Configuration validation, OpenAPI validation, clean local D1 migration application, synthetic sales demo, and Wrangler dry-run bundle passed.
 
-The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not been deployed to production D1 or a production Worker. Lifecycle mutation and permit claim are not yet serialized through a shared lifecycle version/head; a true concurrent revocation-versus-claim race remains untested and is a release blocker.
+The 62 adversarial catalog scenarios remain NOT_EXECUTED. The service has not been deployed to production D1 or a production Worker. Lifecycle mutation is serialized through a versioned lifecycle head and permit claims are bound to the issued lifecycle versions. Concurrent permit claim is verified against local D1; a cross-process concurrent lifecycle-update and revocation-versus-claim stress suite remains a release gate.
+
+
+## 2026-12-04 — verified local-D1 integration and concurrent claim
+
+GitHub Actions workflow [47430457268](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430457268) passed on commit `754947f530d3fba8817d8a43d70816be2338f8d0`. It passed the Node service suite, clean local application of all D1 migrations, authenticated Worker integration against D1, the sales demo, evidence-artifact upload, and Wrangler dry-run bundle. The D1 integration test concurrently submits two claims for one permit and asserts exactly one 201 and one 409.
+
+This evidence applies to the candidate branch and local D1 only. No production database migration, production Worker deployment, provider execution, or provider outcome verification is claimed.
