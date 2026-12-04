@@ -27,11 +27,17 @@ function runWrangler(args) {
   return result.stdout;
 }
 
-const insertSql = keys.map((key) => {
-  const token = tokens[key.name];
-  return "INSERT OR REPLACE INTO api_keys (key_hash,key_prefix,organization_id,label,scopes_json,status,subject_id,subject_type,created_at) VALUES (" +
-    [quote(hash(token)),quote(key.prefix),quote(organizationId),quote("CI "+key.name),quote(JSON.stringify(key.scopes)),quote("active"),key.subjectId === null ? "NULL" : quote(key.subjectId),key.subjectType === null ? "NULL" : quote(key.subjectType),quote(new Date().toISOString())].join(",") + ");";
-}).join("\n");
+const insertSql = "INSERT OR REPLACE INTO api_keys (key_hash,key_prefix,organization_id,label,scopes_json,status,subject_id,subject_type,created_at) VALUES " +
+  keys.map((key) => {
+    const token = tokens[key.name];
+    return "(" + [
+      quote(hash(token)),quote(key.prefix),quote(organizationId),quote("CI "+key.name),
+      quote(JSON.stringify(key.scopes)),quote("active"),
+      key.subjectId === null ? "NULL" : quote(key.subjectId),
+      key.subjectType === null ? "NULL" : quote(key.subjectType),
+      quote(new Date().toISOString())
+    ].join(",") + ")";
+  }).join(",") + ";";
 runWrangler(["d1","execute","ai-trust-receipts","--local","--command",insertSql]);
 
 const output = [];
