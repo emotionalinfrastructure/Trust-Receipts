@@ -188,3 +188,38 @@ The canonical register defines EII-TG-REQ-001 through EII-TG-REQ-054 and five no
 **DETERMINATION: TRACEABILITY DRAFT — CANONICAL REQUIREMENT REGISTER ADDED; MAPPINGS PROVISIONAL; NOT VALIDATED.**
 
 The register and updated test catalog improve identifier stability and make at least one coverage gap explicit. They do not establish runtime implementation, executable test coverage, passing results, independent evaluation, or conformance.
+
+
+## 11. Schema audit and expanded scenario inventory addendum
+
+The source-level schema audit is recorded in **EII-TG-SCHEMA-AUDIT-001 v0.1.0-candidate**.
+
+Candidate schema changes made after the original matrix:
+- Lifecycle event schema now includes `ACTIVATED`, matching the lifecycle event classes named in EII-TG-EXT-001 §4.
+- DPR scope now requires `context_constraints`, an explicit array of versioned context-constraint references. An empty array declares that no additional context constraints apply.
+
+The test inventory has expanded from 50 to **62 scenarios**. Twelve additions cover activation, suspension, suspension lift, correction linkage, revocation evidence, multi-level revocation propagation, recipient inheritance, consequence ceilings, action-digest mismatch, append-only correction, and context constraints.
+
+The execution outcome oracles were also corrected to distinguish authorization decisions from execution outcomes:
+- Provider timeout and ambiguous provider status after submission are represented as `OUTCOME_UNKNOWN`, not as a retroactive `INDETERMINATE` authorization decision.
+- `EXECUTED`, `EXECUTION_FAILED`, and `PARTIALLY_EXECUTED` are asserted using the execution-outcome schema status vocabulary.
+- Verification status is asserted separately.
+- The out-of-scope provider request case is explicitly pre-execution; post-execution overreach is an incident/outcome discrepancy, not a denial decision.
+- Same-operation idempotent retry asserts no duplicate side effect and no fresh permit.
+
+**All 62 scenarios remain NOT_EXECUTED.** Scenario count is not automated test count. The separate v1.1 target of 60 automated tests (48 new plus 12 legacy) remains unreconciled.
+
+### 11.1 Additional open gaps
+
+- EVD-046 remains intentionally unmapped because contestation/review-case opening is not normatively specified.
+- Clock-drift tolerance lacks a defined source and measurable threshold.
+- Consequence classes C0–C3 lack normative definitions in the parent specification.
+- The authorization-decision schema permits ALLOW without a permit or revalidation record; preliminary authorization and final execution authorization need a defined distinction.
+- Confirmation artifacts need explicit action-digest binding.
+- Parent delegation, lifecycle transitions, and context-reference semantics require semantic runtime enforcement beyond JSON Schema.
+
+## 12. Updated determination
+
+**DETERMINATION: TRACEABILITY DRAFT — 54 REQUIREMENTS REGISTERED; 62 SCENARIOS CATALOGUED; SCHEMA REVIEW IN PROGRESS; NOT VALIDATED.**
+
+The traceability architecture is more complete, and the catalog now distinguishes several previously conflated authorization and execution outcomes. No test execution, runtime enforcement, independent evaluation, or conformance has been established.
