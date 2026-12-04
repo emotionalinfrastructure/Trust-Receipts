@@ -27,7 +27,7 @@ The existing AI Trust Receipt service is a separate operational service. A succe
 | Lifecycle interpretation | Authenticated admin-only lifecycle route, event validation, versioned lifecycle-head compare-and-swap, transition checks, future/backdated/correction rejection; permits bind every DPR in the chain to a lifecycle version | Implemented in candidate Worker; principal lifecycle-event identity and governed correction workflow remain incomplete; clean-local D1 concurrency test is pending CI |
 | D1 schema | DPR, authority-validation, lifecycle, decision, and permit tables; unique authority attestation index | Clean-local migration passed CI; production migration not applied |
 | Opaque permits | ALLOW decisions issue a cryptographically random short-lived token; only token hash is stored; claim route revalidates and conditionally transitions ISSUED to CLAIMED | Implemented in candidate Worker; Node route tests and clean-local D1 migration passed CI; not deployed to production |
-| Provider boundary | Claim route is pre-provider only; no provider adapter, execution submission, outcome evidence, or reconciliation | Not implemented; production NO-GO |
+| Provider boundary | Claim route revalidates and consumes one-use permits before provider submission; no provider adapter, execution submission, outcome evidence, or reconciliation | Pre-provider claim implemented; provider integration not implemented; production NO-GO |
 | Sales demonstration | Synthetic evaluator runner plus route tests for persisted DPR, independent validation, lifecycle, confirmation, permit issuance, claim, replay rejection, and revocation-before-claim | Synthetic test evidence only; no customer data or provider execution |
 | Node service tests | 51 Node tests passed on the latest verified commit | Passed in operational-service CI |
 | Python contract tests | Prior run #189 passed 30 tests on Python 3.10 and 3.12 | Historical evidence for that commit only |
@@ -85,7 +85,7 @@ This is a pre-provider authorization claim, not provider mediation. The service 
 
 - Execute every scenario in fixtures/trajectory-governance-cases.v0.1.json.
 - Change NOT_EXECUTED only when an automated test actually runs and asserts the expected result.
-- Execute dedicated concurrent-claim tests against D1; current route tests cover replay rejection and revocation-before-claim but do not prove simultaneous request serialization.
+- A real local-D1 integration test now submits two simultaneous claims for one permit and asserts exactly one 201 and one 409. Continue with cross-process concurrency, concurrent lifecycle transition, revocation-versus-claim, and organization-isolation race tests.
 - Add duplicate/conflicting event, parent revocation, expiry, stale confirmation, digest mismatch, and provider-timeout/reconciliation tests.
 - Test data isolation between organizations and scope separation among submitter, validator, administrator, and service identities.
 
@@ -187,3 +187,19 @@ No production D1 migration, Worker deployment, runtime issuer-secret verificatio
 The branch is an integrated engineering candidate. The latest CI run must be checked for final completion before publishing a pass claim; earlier runs verified the service test suite and clean-local D1 migration, while the first end-to-end local-D1 attempt exposed a fixture SQL-NULL defect that has been corrected. CI is not a live production launch. A technical sales walkthrough may demonstrate synthetic evaluator scenarios and the authenticated candidate API workflow, provided it states that all demo data are synthetic, production is not deployed, and permit claim does not execute or verify a provider action.
 
 The release decision changes only when each gate is supported by retained evidence against an immutable commit and the actual production environment.
+
+
+## 10. Verified local-D1 release evidence
+
+GitHub Actions workflow [47430457268](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47430457268) completed successfully on commit `754947f530d3fba8817d8a43d70816be2338f8d0`. The job passed:
+- candidate configuration validation;
+- OpenAPI route validation;
+- the full Node service test suite;
+- clean-local application of all D1 migrations;
+- authenticated Worker route integration against local D1;
+- two concurrent claims for the same permit, with exactly one success and one conflict;
+- the semantic sales demonstration;
+- upload of the integration and sales demonstration evidence artifacts;
+- Wrangler Worker dry-run bundling.
+
+This is the strongest current end-to-end evidence for the candidate. It is local-only. No production D1 migration, production Worker deployment, public smoke test, provider adapter, or provider outcome verification has occurred.
