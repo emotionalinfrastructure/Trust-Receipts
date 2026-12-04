@@ -257,8 +257,9 @@ export async function evaluateTrajectoryAuthorization({
 
   const actionFailures = validateAction(record ?? {}, actionDescriptor, contextConstraintResults);
   if (actionFailures.length > 0) {
-    const indeterminate = actionFailures.includes("CONTEXT_CONSTRAINT_UNVERIFIABLE");
-    if (outcome !== "DENY") outcome = indeterminate ? "INDETERMINATE" : "DENY";
+    const hasDefinitiveDenial = actionFailures.some((code) => code !== "CONTEXT_CONSTRAINT_UNVERIFIABLE");
+    if (hasDefinitiveDenial) outcome = "DENY";
+    else if (outcome !== "DENY") outcome = "INDETERMINATE";
     reasons.push(...actionFailures.map(reason));
   }
 
@@ -266,7 +267,7 @@ export async function evaluateTrajectoryAuthorization({
   let confirmationReference = null;
   if (confirmationRequired) {
     if (!confirmationValid(confirmation, requestDigest, actionDescriptor.recipient ?? null)) {
-      if (outcome !== "DENY") outcome = "REQUIRE_CONFIRMATION";
+      if (outcome === "ALLOW") outcome = "REQUIRE_CONFIRMATION";
       reasons.push(reason("ACTION_BOUND_CONFIRMATION_REQUIRED"));
     } else {
       confirmationReference = confirmation.confirmation_reference;
@@ -304,7 +305,7 @@ export async function evaluateTrajectoryAuthorization({
     revalidation: {
       required: true,
       performed: true,
-      revocation_state: recordStatus.state === "active" ? "clear" : recordStatus.state === "deny" ? "revoked" : "unknown",
+      revocation_state: recordStatus.state === "active" ? "clear" : recordStatus.code === "DELEGATION_REVOKED" ? "revoked" : "unknown",
     },
     permit: null,
   };
