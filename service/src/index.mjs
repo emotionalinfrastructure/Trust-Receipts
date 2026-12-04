@@ -14,6 +14,13 @@ import {
   validateExecutionResultInput,
 } from "./validation.mjs";
 import openapiDocument from "../openapi.json" with { type: "json" };
+import {
+  appendDelegationLifecycleEvent,
+  authorizeTrajectoryAction,
+  createDelegation,
+  getDelegation,
+  validateDelegationAuthority,
+} from "./trajectory-routes.mjs";
 
 const SERVICE_VERSION = openapiDocument.info?.version ?? "unknown";
 const SERVICE_REPOSITORY = "https://github.com/emotionalinfrastructure/Trust-Receipts";
@@ -26,6 +33,15 @@ const DEFAULT_SCOPES = [
   "receipts:read",
   "remedies:manage",
 ];
+const ADDITIONAL_SCOPES = [
+  "trajectory:dprs:write",
+  "trajectory:dprs:read",
+  "trajectory:authority:validate",
+  "trajectory:lifecycle:write",
+  "trajectory:lifecycle:admin",
+  "trajectory:authorize",
+];
+const ALLOWED_SCOPES = [...DEFAULT_SCOPES, ...ADDITIONAL_SCOPES];
 
 class HttpError extends Error {
   constructor(status, code, message, details) {
@@ -231,7 +247,7 @@ async function handleBootstrap(request, env) {
   if (typeof organizationId !== "string" || organizationId.length < 1 || organizationId.length > 160) {
     throw new HttpError(422, "INVALID_ORGANIZATION", "organization_id must be a non-empty string of at most 160 characters.");
   }
-  if (!scopes.every((scope) => DEFAULT_SCOPES.includes(scope) || scope === "admin:*")) {
+  if (!scopes.every((scope) => ALLOWED_SCOPES.includes(scope) || scope === "admin:*")) {
     throw new HttpError(422, "INVALID_SCOPE", "One or more requested scopes are unsupported.");
   }
 
@@ -757,6 +773,14 @@ async function route(request, env) {
   if (request.method === "POST" && path === "/v1/admin/bootstrap") return handleBootstrap(request, env);
   if (request.method === "POST" && path === "/v1/decisions") return handleCreateDecision(request, env);
   if (request.method === "POST" && path === "/v1/verify") return handleVerify(request, env);
+  if (request.method === "POST" && path === "/v1/trajectory/delegations") return createDelegation(request, env);
+  if (request.method === "POST" && path === "/v1/trajectory/authorize") return authorizeTrajectoryAction(request, env);
+  let trajectoryMatch = /^\\/v1\\/trajectory\\/delegations\\/([^/]+)\\/authority-validation$/u.exec(path);
+  if (request.method === "POST" && trajectoryMatch) return validateDelegationAuthority(request, env, decodeURIComponent(trajectoryMatch[1]));
+  trajectoryMatch = /^\\/v1\\/trajectory\\/delegations\\/([^/]+)\\/lifecycle-events$/u.exec(path);
+  if (request.method === "POST" && trajectoryMatch) return appendDelegationLifecycleEvent(request, env, decodeURIComponent(trajectoryMatch[1]));
+  trajectoryMatch = /^\\/v1\\/trajectory\\/delegations\\/([^/]+)$/u.exec(path);
+  if (request.method === "GET" && trajectoryMatch) return getDelegation(request, env, decodeURIComponent(trajectoryMatch[1]));
 
   let match = /^\/v1\/decisions\/([^/]+)\/finalize$/u.exec(path);
   if (request.method === "POST" && match) return handleFinalizeDecision(request, env, decodeURIComponent(match[1]));
@@ -784,9 +808,9 @@ export default {
       response.headers.set("referrer-policy", "no-referrer");
       return response;
     } catch (error) {
-      const status = error instanceof HttpError ? error.status : 500;
-      const code = error instanceof HttpError ? error.code : "INTERNAL_ERROR";
-      const message = error instanceof HttpError ? error.message : "The service could not complete the request.";
+      const status = error instanceof HttpError ? error.status : (Number.isInteger(error?.status) ? error.status : 500);
+      const code = error instanceof HttpError ? error.code : (typeof error?.code === "string" ? error.code : "INTERNAL_ERROR");
+      const message = error instanceof HttpError ? error.message : (status < 500 && typeof error?.message === "string" ? error.message : "The service could not complete the request.");
       if (!(error instanceof HttpError)) console.error(error);
       return jsonResponse(request, env, {
         error: { code, message, details: error.details },
