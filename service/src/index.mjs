@@ -34,6 +34,9 @@ const DEFAULT_SCOPES = [
   "receipts:revoke",
   "receipts:read",
   "remedies:manage",
+  "admin:keys:write",
+  "admin:keys:read",
+  "admin:keys:revoke",
 ];
 const ADDITIONAL_SCOPES = [
   "trajectory:dprs:write",
