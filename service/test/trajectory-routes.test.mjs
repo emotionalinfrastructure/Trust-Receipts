@@ -34,7 +34,7 @@ class MemoryD1 {
           return db.decisions.find(x => x.organization_id === values[0] && x.decision_id === values[1]) ?? null;
         }
         if (sql.includes("FROM trajectory_human_confirmation_events")) {
-          return db.confirmations.find(x => x.organization_id === values[0] && x.delegation_record_id === values[1] && x.action_digest === values[2] && x.recipient === values[3]) ?? null;
+          return db.confirmations.find(x => x.organization_id === values[0] && x.delegation_record_id === values[1] && x.decision_id === values[2] && x.action_digest === values[3] && x.recipient === values[4]) ?? null;
         }
         if (sql.includes("FROM trajectory_authority_validation_events") && sql.includes("outcome")) {
           return db.authority.filter(x => x.organization_id === values[0] && x.delegation_record_id === values[1]).sort((a,b)=>b.occurred_at.localeCompare(a.occurred_at))[0] ?? null;
@@ -65,8 +65,11 @@ class MemoryD1 {
           const [event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at] = values;
           db.lifecycle.push({event_id,organization_id,delegation_record_id,event_type,occurred_at,effective_at,actor_id,actor_type,authority_reference,reason_code,evidence_references_json,event_digest,event_json,created_at});
         } else if (sql.includes("INSERT INTO trajectory_authorization_decisions")) {
-          const [decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at] = values;
-          db.decisions.push({decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at});
+          const [decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at,confirmation_event_id] = values;
+          if (confirmation_event_id && db.decisions.some(x => x.confirmation_event_id === confirmation_event_id)) {
+            throw new Error("UNIQUE constraint failed: trajectory_authorization_decisions.confirmation_event_id");
+          }
+          db.decisions.push({decision_id,organization_id,delegation_record_id,action_id,request_digest,decision,decision_json,created_at,confirmation_event_id});
         } else if (sql.includes("INSERT INTO trajectory_human_confirmation_events")) {
           const [event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json] = values;
           db.confirmations.push({event_id,organization_id,decision_id,delegation_record_id,action_digest,recipient,confirmer_subject_id,confirmer_key_prefix,confirmation_reference,confirmed_at,event_json});
@@ -150,7 +153,7 @@ test("DPR intake, independent authority attestation, lifecycle activation, princ
   assert.equal(db.confirmations.length,1);
 
   const second = await authorizeTrajectoryAction(req(tokens.evaluator,{
-    delegation_record_id:record.record_id,action,
+    delegation_record_id:record.record_id,action,confirmation_decision_id:firstBody.decision.decision_id,
     policy:{policy_id:"eii.trajectory.test",policy_version:"0.1"}
   }),env);
   const body = await readJson(second);
