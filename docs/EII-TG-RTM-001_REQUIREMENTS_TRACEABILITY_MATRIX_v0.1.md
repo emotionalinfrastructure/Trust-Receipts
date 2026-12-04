@@ -332,3 +332,10 @@ Database triggers reject UPDATE/DELETE against DPRs, lifecycle events, authoriza
 - The service suite has a verified 31/31 pass on commit 7122132. Later commits added authority-attestation and validator tests; the first run exposed two RFC 3339 validator failures, which were corrected in commit 5051ff0. A green run on the corrected code is still required.
 - The 62 adversarial catalog cases remain NOT_EXECUTED. Do not infer execution from the sales demo's three passing scenarios.
 - Runtime routes, D1-backed authority-status loading, authenticated lifecycle ingestion, persisted decisions, opaque token issuance, atomic one-use claim, pre-provider revalidation, and provider outcome reconciliation remain NOT_IMPLEMENTED.
+
+
+### Verified operational-service CI result — 2026-12-04
+
+GitHub Actions run [47425888860](https://github.com/emotionalinfrastructure/Trust-Receipts/actions/runs/47425888860), commit `4b3772df36712d6e22aa2dd8124d4b0c3eafd75e`, completed successfully. It passed candidate configuration validation, OpenAPI validation, all 39 Node tests, clean local D1 migration application, the synthetic three-scenario sales demonstration, and Wrangler dry-run bundling.
+
+This is repository CI evidence only. The local migration is not a production D1 migration; the Worker was not deployed; the Trajectory Governance evaluator is not connected to authenticated API routes or a provider execution boundary. The 62 adversarial catalog scenarios remain NOT_EXECUTED.
