@@ -73,9 +73,18 @@ function action(overrides = {}) {
 }
 
 async function evaluate(overrides = {}) {
+  const record = overrides.record ?? dpr();
+  const ancestors = overrides.ancestors ?? [];
+  const authorityValidationStatuses = {
+    [record.record_id]: "validated",
+    ...Object.fromEntries(ancestors.map((ancestor) => [ancestor.record_id, "validated"])),
+    ...(overrides.authorityValidationStatuses ?? {}),
+  };
   return evaluateTrajectoryAuthorization({
-    record: dpr(),
-    lifecycleEvents: activeEvent(),
+    record,
+    ancestors,
+    authorityValidationStatuses,
+    lifecycleEvents: activeEvent(record.record_id),
     action: action(),
     policy,
     now: NOW,
@@ -84,6 +93,27 @@ async function evaluate(overrides = {}) {
     ...overrides,
   });
 }
+
+test("does not trust a submitter-supplied validated status without a separate authority attestation", async () => {
+  const record = dpr();
+  const result = await evaluate({
+    record,
+    authorityValidationStatuses: {},
+  });
+  assert.equal(result.decision.decision, "INDETERMINATE");
+  assert.ok(result.decision.reason_codes.includes("AUTHORITY_SOURCE_NOT_VALIDATED"));
+  assert.equal(result.decision.permit, null);
+});
+
+test("denies when the independent authority attestation marks the source invalid", async () => {
+  const record = dpr();
+  const result = await evaluate({
+    record,
+    authorityValidationStatuses: { [record.record_id]: "invalid" },
+  });
+  assert.equal(result.decision.decision, "DENY");
+  assert.ok(result.decision.reason_codes.includes("AUTHORITY_SOURCE_INVALID"));
+});
 
 test("permits an in-scope action with a short-lived, single-use, action-bound permit", async () => {
   const result = await evaluate();
