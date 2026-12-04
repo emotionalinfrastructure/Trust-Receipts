@@ -223,3 +223,14 @@ The execution outcome oracles were also corrected to distinguish authorization d
 **DETERMINATION: TRACEABILITY DRAFT — 54 REQUIREMENTS REGISTERED; 62 SCENARIOS CATALOGUED; SCHEMA REVIEW IN PROGRESS; NOT VALIDATED.**
 
 The traceability architecture is more complete, and the catalog now distinguishes several previously conflated authorization and execution outcomes. No test execution, runtime enforcement, independent evaluation, or conformance has been established.
+
+
+## 13. CI execution evidence and correction
+
+GitHub Actions run #182 executed the trajectory-governance contract suite on Python 3.12. The JSON parsing and Draft 2020-12 schema meta-validation steps completed. The suite ran 30 tests: **29 passed, 1 failed**. The single failure was a test-catalog classification mismatch: LFC-054 was correctly marked non-executing but had been assigned `result_kind=evidence` instead of `result_kind=lifecycle`.
+
+That catalog classification was corrected in commit `ecb759f1c747775c33adb45c88daf70795ad3038`. The Python 3.10 job in run #182 was cancelled after the Python 3.12 failure. A successful rerun against the correction commit has not yet been observed.
+
+This is partial CI evidence only. It is not a passing suite, full schema validation, runtime integration test, independent evaluation, or conformance result.
+
+**Updated determination:** 54 normative requirements registered; 62 scenarios catalogued; 30 contract tests present in the test module; latest observed run 29/30 passed with one known catalog-classification failure corrected in source; rerun pending.
